@@ -66,12 +66,12 @@ public partial class Yamate
             Leave();Begin("pray");actor.transform.rotation=Quaternion.identity;Voice("pray");return;
         }
         if(activity!=""){Leave();return;}
-        if(Gap(coast?Return:Gate)<3.12f){Home(!coast,true);return;}
+        if(Gap(coast?Return:Gate)<3.12f){Home(!coast,true);Note(coast?"沿海岸来到爪木埼。":"穿过传送门，回到山手公园。");return;}
         if(coast){
             if(Gap(new Vector3(0,0,30))<2.15f){
-                Begin("heart");actor.transform.rotation=Quaternion.Euler(0,180,0);return;
+                Begin("heart");Note("把布偶放在海边的心形框上。");actor.transform.rotation=Quaternion.Euler(0,180,0);return;
             }
-            if(Gap(Tower)<4.8f&&pos.z<159&&pos.y<10){opened=true;Say("门已打开 · 走到梯子边按 U");return;}
+            if(Gap(Tower)<4.8f&&pos.z<159&&pos.y<10){opened=true;Note("打开了灯塔的门。");Say("门已打开 · 走到梯子边按 U");return;}
             if(Gap(Tower)<2.9f&&pos.z>159){
                 Begin("ladder");up=pos.y<15;actor.transform.rotation=Quaternion.Euler(0,180,0);
                 motor.enabled=false;return;
@@ -81,8 +81,8 @@ public partial class Yamate
         if(Abs(pos.x+16.8f)<4.6f&&pos.z< -70.83f&&pos.z> -81){
             Begin("pray");actor.transform.rotation=Quaternion.identity;Voice("pray");return;
         }
-        if(Gap(Tree)<4.7f&&album==7){Begin("read");return;}
-        if(pos.z< -8&&pos.z> -50&&Abs(pos.x+16.8f)<16){Begin("grass");return;}
+        if(Gap(Tree)<4.7f&&album==7){Begin("read");Note("在树下翻开了绘本。");return;}
+        if(pos.z< -8&&pos.z> -50&&Abs(pos.x+16.8f)<16){Begin("grass");Note("在草地上读了一会儿书。");return;}
 
     }
     void Perform(float dt)
@@ -103,7 +103,7 @@ public partial class Yamate
                 if(t>=playEnd){playingToy=false;plush.SetActive(false);}
             }
         }
-        if(activity=="pray"&&t>=2&&!prayed){Sky(true);prayed=true;Say("港湾入夜");}
+        if(activity=="pray"&&t>=2&&!prayed){Sky(true);prayed=true;Note("在教堂合掌祈祷，港湾入夜。","pray");Say("港湾入夜");}
         if(activity is "grass" or "read"){
             bool sit=activity=="grass";var p=actor.transform;
             book.SetActive(true);book.transform.localScale=Vector3.one*(sit?.78f:1);
@@ -114,7 +114,7 @@ public partial class Yamate
             var step=new Vector3(0,6.48f+13.426f*(up?h:1-h),161.13f);
             transform.position=Vector3.Lerp(returnPoint,step,Clamp01(t/.53f));actor.transform.position=pos;
             if(t>7.14f){
-                Warp(new Vector3(0,up?19.98f:6.54f,up?162.09f:160.18f));activity="";yaw=up?57:180;
+                Warp(new Vector3(0,up?19.98f:6.54f,up?162.09f:160.18f));activity="";yaw=up?57:180;Note(up?"登上灯塔，远眺海岸。":"回到了灯塔下。");
             }
         }
         if(activity=="heart"){
@@ -143,10 +143,12 @@ public partial class Yamate
         if(Down(KeyCode.J)&&!coast&&pos.x> -9&&activity=="")LookOut();
     }
     void Wish(){
+        Note("在樱花喷泉边投下硬币，许了个愿。");
         coinOrigin=actor.transform.position+Vector3.up;coinAt=clock;
         wish=Random.Range(0,wishes.Length);wishUntil=clock+4.5f;
     }
     void LookOut(){
+        Note("透过望远镜看横滨港。");
         CancelBeret(false);scope=true;oldYaw=yaw;oldPitch=pitch;zoom=19;actor.gameObject.SetActive(false);
         Reframe(pos+Vector3.up*1.62f,new Vector3(0,75,0));
     }

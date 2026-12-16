@@ -4,71 +4,74 @@ using UnityEngine.UI;
 
 public partial class Yamate
 {
-    static void Click(RectTransform r,Action action){
-        var img=Fill(r,new Color(1,1,1,.001f));img.raycastTarget=true;
-        var button=r.gameObject.AddComponent<Button>();button.targetGraphic=img;
-        var colors=button.colors;colors.normalColor=Color.clear;colors.highlightedColor=new Color(.73f,.83f,.21f,.17f);
-        colors.pressedColor=new Color(.8f,.56f,.16f,.27f);colors.selectedColor=Color.clear;colors.fadeDuration=.08f;
-        img.color=Color.white;button.colors=colors;button.navigation=new Navigation{mode=Navigation.Mode.None};
-        button.onClick.AddListener(()=>action());
+    void Click(RectTransform r,Action action){
+        var b=Hit(r,action);var bg=r.GetComponent<Image>();
+        b.paint=state=>bg.color=state switch{
+            1=>new Color(.73f,.83f,.21f,.17f),2=>new Color(.8f,.56f,.16f,.27f),_=>Color.clear
+        };
     }
     Text Link(Transform p,string title,float x,float y,float w,Action action){
         var r=Box(p,title,x,y,w,36);
         var text=Label(r,title,0,0,w,36,17,Ink,TextAnchor.MiddleCenter);
         Click(r,action);return text;
     }
-    void Sheet(float w,float h,float x,float y,float ax,float ay){
-        window=Box(canvas.transform,"Paper",x,y,w,h,ax,ay);
-        Bar(window,-7,7,w+12,h+6,new Color(.1f,.055f,.01f,.18f));
-        Bar(window,-6,-6,w+12,h+12,new Color(.26f,.125f,.025f,.95f));
-        Bar(window,-1,-1,w+2,h+2,Gold);
-        Bar(window,0,0,w,h,Ivory);
-        Bar(window,6,6,w-12,1,new Color(.74f,.55f,.24f,.29f));
-    }
-    void Vine(float x,float y){
-        for(int i=0;i<20;i++){
-            float a=.30f*Mathf.Cos(.3f*i);
-            Bar(window,x+i*5,y+5*Mathf.Sin(i*.3f),5.5f,1,Gold).localRotation=Quaternion.Euler(0,0,-a*57);
-        }
-        Clover(window,x-10,y-8,18);Clover(window,x+9,y-2,11);
-    }
+    void SwapTab(){secondTab=!secondTab;Panels(Menu);}
     void SideMenu(){
-        Sheet(191,614,-213,24,1,1);
-        Label(window,"系统",0,17,191,30,16,Ink,TextAnchor.MiddleCenter);Vine(47,52);
-        int n=0;
-        void Item(string title,string sub,Action action){
-            var row=Box(window,title,12,69+57*n++,167,51);
-            Label(row,title,0,0,144,29,20,Ink,TextAnchor.MiddleRight,true);
-            Label(row,sub,0,27,144,17,11,new Color(.49f,.32f,.18f),TextAnchor.MiddleRight);
+        window.anchorMin=window.anchorMax=window.pivot=new Vector2(1,0);
+        window.anchoredPosition=Vector2.zero;window.localScale=Vector3.one*1.24f;
+        var outside=Box(overlay,"Outside",0,0,0,0);outside.anchorMin=Vector2.zero;outside.anchorMax=Vector2.one;
+        outside.SetAsFirstSibling();Hit(outside,()=>Panels(Walk)).hover=null;
+        Layer("quickmenu_base").raycastTarget=true;
+        Hit(Box(window,"Resume",1126,665,39,55),()=>Panels(Walk));
+        void Row(string id,string sub,int y,Action action){
+            var row=Box(window,id,1172,y,99,28);
+            Label(row,id,0,5,88,17,13,Ink,TextAnchor.MiddleRight,true);
+            Label(row,sub,0,20,88,9,7,new Color(.51f,.31f,.145f),TextAnchor.MiddleRight);
             Click(row,action);
         }
-        Item("Resume","返回散步",()=>Panels(0));
-        Item("Map","巡礼地图",()=>Panels(1));
-        Item("Outfit",actor.uniform?"换上爱丽丝服":"换上校服",()=>{Outfit();Panels(0);});
-        Item("Pose","切换姿势",()=>{Pose((pose+1)%11);Panels(0);});
-        Item("Photo",photo?"退出摄影":"进入摄影",()=>{TogglePhoto();Panels(0);});
-        Item("Config","环境设置",()=>Panels(3));
-        Item("Help","操作说明",()=>Panels(2));
-        Item("Reset","返回起点",()=>{Home(coast);Panels(0);});
-        Item("Exit","退出游戏",()=>Panels(5));
-        Clover(window,87,580,21);
+        if(secondTab){
+            Row("Outfit",actor.uniform?"爱丽丝服":"换上校服",374,()=>{Outfit();Panels(Walk);});
+            Row("Pose","切换姿势",403,()=>{Pose((pose+1)%11);Panels(Walk);});
+            Row("Photo",photo?"退出摄影":"进入摄影",433,()=>{TogglePhoto();Panels(Walk);});
+            Row("Album","旅行相册",462,OpenAlbum);
+        }else{
+            ArtButton("quickmenu_q_save",()=>StoreSlot(0));
+            var quick=ArtButton("quickmenu_q_load",()=>LoadSlot(0));
+            if(HasSlot(0)){
+                var popup=Layer("qlpopup_base").rectTransform;
+                SlotText(popup,ReadSlot(0),true,3);
+                popup.gameObject.SetActive(false);
+                quick.hover+=popup.gameObject.SetActive;
+            }else DisableButton(quick);
+            ArtButton("quickmenu_save",()=>Panels(SavePage));
+            ArtButton("quickmenu_load",()=>Panels(LoadPage));
+        }
+        ArtButton("quickmenu_backlog",()=>LogPage(0));
+        Row("Help","操作说明",520,()=>Panels(Help));
+        Row("Map","巡礼地图",549,()=>Panels(MapPage));
+        ArtButton("quickmenu_config",()=>Panels(Config));
+        ArtButton("quickmenu_title",()=>Confirm("保存当前位置并回到标题吗？",ToTitle));
+        ArtButton("quickmenu_exit",AskExit);
+        ArtButton("quickmenu_tab",SwapTab,secondTab);
+        var other=Box(window,"Switch",1205,681,62,36);
+        Label(other,secondTab?"存读档":"散步",0,8,55,25,12,Ink,TextAnchor.MiddleCenter);
+        Click(other,SwapTab);
     }
     void PaperPanel(){
-        if(panel==5){
-            Sheet(394,169,-197,-84,.5f,.5f);
-            Label(window,"结束这次散步吗？",0,24,394,48,21,Ink,TextAnchor.MiddleCenter);
-            Link(window,"继续散步",42,98,140,()=>Panels(0));Link(window,"退出游戏",214,98,140,()=>Application.Quit());return;
-        }
-        Sheet(702,556,-351,-278,.5f,.5f);
-        Clover(window,33,29,28);
-        Label(window,panel==1?"巡礼地图":panel==2?"操作说明":"环境设置",68,15,400,54,24,Ink);
-        Link(window,"返回",594,23,82,()=>Panels(4));Bar(window,34,75,634,1,Gold);
-        if(panel==2)HelpPage();else if(panel==1)Atlas();else Settings();
+        FullPage("extra_bgm_bg",null);
+        var outer=window;
+        window=Box(outer,"Guide",219,19,702,556);window.localScale=Vector3.one*1.2f;
+        Mark(window,21,16,46,false);
+        Label(window,panel==MapPage?"巡礼地图":"操作说明",68,13,400,54,22,Ink);
+        Label(window,panel==MapPage?"YAMATE   /   MAP":"YAMATE   /   GUIDE",390,16,277,48,13,Ink,TextAnchor.MiddleRight,true);
+        Bar(window,34,71,634,1,Gold);
+        if(panel==Help)HelpPage();else Atlas();
+        window=outer;
     }
     void HelpPage(){
         string K(KeyCode k)=>Key(k).ToString();
         string[] left={
-            "鼠标单击捕获视角，Esc 菜单","方向键 / "+K(KeyCode.W)+K(KeyCode.A)+K(KeyCode.S)+K(KeyCode.D)+"   移动，滚轮拉近",
+            "Esc 打开菜单，Tab 切换到散步页","方向键 / "+K(KeyCode.W)+K(KeyCode.A)+K(KeyCode.S)+K(KeyCode.D)+"   移动，滚轮拉近",
             K(KeyCode.LeftShift)+"   奔跑，"+K(KeyCode.Space)+"   跳跃 / 二段跳",K(KeyCode.C)+"   下蹲 / 滑铲，蹲跳可连跳",
             K(KeyCode.U)+"   互动、读书、祈祷、传送",K(KeyCode.B)+" / "+K(KeyCode.Y)+"   坐下 / 躺下，移动起身",
             K(KeyCode.T)+" / "+K(KeyCode.G)+"   换装 / 鞋子",K(KeyCode.Q)+" / "+K(KeyCode.E)+"   姿势，4 – 9 表情，0 恢复",
@@ -107,27 +110,51 @@ public partial class Yamate
         Label(window,"公园纪念照   "+((album&1)+((album>>1)&1)+((album>>2)&1))+" / 3    "+(album==7?"绘本已解锁":""),42,475,600,55,17,Ink);
     }
     void Settings(){
-        void Track(string label,int y,float value,Action<float> apply){
-            Label(window,label,38,y,98,34,17,Ink);
-            var r=Box(window,label,142,y,494,34);
-            var bg=Bar(r,0,14,494,6,new Color(.78f,.68f,.51f));bg.GetComponent<Image>().raycastTarget=true;
-            var track=Box(r,"Handle",0,6,494,22);
-            var knob=Bar(track,0,0,12,0,Ink);knob.pivot=Vector2.one*.5f;knob.anchorMin=knob.anchorMax=Vector2.one*.5f;
-            knob.anchoredPosition=Vector2.zero;knob.GetComponent<Image>().raycastTarget=true;
-            var slider=r.gameObject.AddComponent<Slider>();slider.handleRect=knob;slider.targetGraphic=knob.GetComponent<Image>();
-            slider.value=value;slider.onValueChanged.AddListener(v=>apply(v));
+        FullPage("extra_bgm_bg","config");
+        Bar(window,488,125,138,68,new Color(.47f,.33f,.225f));
+        Bar(window,654,125,138,68,new Color(.47f,.33f,.225f));
+        ArtButton("config_tab_game",()=>{soundTab=false;Panels(Config);},!soundTab);
+        ArtButton("config_tab_sound",()=>{soundTab=true;Panels(Config);},soundTab);
+        Bar(window,196,202,888,1,Gold);
+        if(soundTab){
+            Track("背景音乐",271,musicVol,v=>{music.volume=musicVol=v;PlayerPrefs.SetFloat("music",v);});
+            Track("角色语音",349,voiceVol,v=>{voice.volume=voiceVol=v;PlayerPrefs.SetFloat("voice",v);});
+            Track("菜单音效",427,uiSound.volume,v=>{uiSound.volume=v;PlayerPrefs.SetFloat("menu",v);});
+            return;
         }
-        Track("音乐",95,musicVol,v=>{music.volume=musicVol=v;PlayerPrefs.SetFloat("music",v);});
-        Track("语音",141,voiceVol,v=>{voice.volume=voiceVol=v;PlayerPrefs.SetFloat("voice",v);});
         for(int i=0;i<12&&i+page*12<keys.Length;i++){
-            int k=i+page*12,x=38+i/6*323,y=191+i%6*46;
-            Label(window,actions[k],x,y,160,36,16,Ink);Bar(window,x+142,y,154,36,new Color(.91f,.875f,.789f));
+            int k=i+page*12,x=223+i/6*456,y=237+i%6*49;
+            Label(window,actions[k],x,y,160,36,17,Ink);
+            var cell=Bar(window,x+170,y,194,36,new Color(1,1,1,.78f));
+            Bar(cell,0,35,194,1,Gold);
             Text keyLabel=null;
-            keyLabel=Link(window,actual[k].ToString(),x+142,y,154,()=>{rebinding=k;keyLabel.text="请按新键";});
+            keyLabel=Link(window,actual[k].ToString(),x+170,y,194,()=>{rebinding=k;keyLabel.text="请按新键";});
         }
-        Link(window,"恢复默认按键",34,489,175,()=>{actual=(KeyCode[])keys.Clone();foreach(var k in keys)PlayerPrefs.DeleteKey("key"+k);Panels(3);});
-        Link(window,"上一页",344,489,114,()=>{page=(page+2)%3;Panels(3);});
-        Label(window,(page+1)+" / 3",460,489,80,36,16,Ink,TextAnchor.MiddleCenter);
-        Link(window,"下一页",552,489,114,()=>{page=(page+1)%3;Panels(3);});
+        Bar(window,196,553,888,1,Gold);
+        Link(window,"恢复默认按键",208,578,160,()=>Confirm("恢复所有默认按键吗？",()=>{
+            actual=(KeyCode[])keys.Clone();foreach(var k in keys)PlayerPrefs.DeleteKey("key"+k);Panels(Config);
+        }));
+        Link(window,"上一页",484,578,114,()=>{page=(page+2)%3;Panels(Config);});
+        Label(window,(page+1)+" / 3",600,578,80,36,16,Ink,TextAnchor.MiddleCenter);
+        Link(window,"下一页",682,578,114,()=>{page=(page+1)%3;Panels(Config);});
+        Text mode=null;
+        mode=Link(window,Screen.fullScreen?"切换为窗口":"切换为全屏",907,578,153,()=>{
+            bool full=!Screen.fullScreen;Screen.fullScreen=full;mode.text=full?"切换为窗口":"切换为全屏";
+        });
+    }
+    void Track(string label,int y,float value,Action<float> apply){
+        Label(window,label,281,y,130,36,18,Ink);
+        var r=Box(window,label,420,y,495,36);
+        Fill(r,Color.clear).raycastTarget=true;
+        Picture(r,"Rail",Art("config_slider_rail"),0,17,495,2);
+        var track=Box(r,"Track",0,5,495,25);
+        var knob=Picture(track,"Clover",Art("config_slider_normal"),0,0,25,0);
+        knob.rectTransform.pivot=Vector2.one*.5f;knob.rectTransform.anchoredPosition=Vector2.zero;
+        var slider=r.gameObject.AddComponent<Slider>();
+        slider.handleRect=knob.rectTransform;slider.targetGraphic=knob;
+        var number=Label(window,"",945,y,72,36,16,Ink,TextAnchor.MiddleRight);
+        void Show(float v)=>number.text=Mathf.RoundToInt(v*100)+" %";
+        slider.value=value;Show(value);
+        slider.onValueChanged.AddListener(v=>{Show(v);apply(v);});
     }
 }

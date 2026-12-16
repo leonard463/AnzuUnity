@@ -11,6 +11,14 @@ class LocalTextures : AssetPostprocessor
         string name = Path.GetFileNameWithoutExtension(assetPath);
         t.maxTextureSize = name == "StoneRings" ? 4096 : 2048;
         t.textureCompression = TextureImporterCompression.Uncompressed;
+        if (assetPath.StartsWith("Assets/Resources/Local/Clover/"))
+        {
+            t.npotScale = TextureImporterNPOTScale.None;
+            t.alphaIsTransparency = true;
+            t.mipmapEnabled = false;
+            t.wrapMode = TextureWrapMode.Clamp;
+            return;
+        }
         if (name == "nor_gl" || name.EndsWith("-normal")) t.textureType = TextureImporterType.NormalMap;
         if (name.StartsWith("Harbor") || name.StartsWith("Cape"))
         {

@@ -29,7 +29,7 @@ public partial class Yamate
         voice=gameObject.AddComponent<AudioSource>();music=gameObject.AddComponent<AudioSource>();
         music.loop=true;voice.volume=voiceVol=PlayerPrefs.GetFloat("voice",.85f);
         music.volume=musicVol=PlayerPrefs.GetFloat("music",.48f);
-        CreateOverlay();
+        LoadSkin();CreateOverlay();
     }
     bool Silent=>Application.isBatchMode||Array.Exists(Environment.GetCommandLineArgs(),s=>s=="-anzu-check"||s=="-noaudio");
     void Theme(){
@@ -40,26 +40,54 @@ public partial class Yamate
         music.clip=clip;music.time=times[coast?1:0];music.Play();
     }
     void Voice(string id){if(Silent)return;voice.clip=Resources.Load<AudioClip>("Local/"+id);voice.Play();}
+    const int Walk=0,MapPage=1,Help=2,Config=3,Menu=4,Title=5,SavePage=6,LoadPage=7,Gallery=8,PhotoView=9,History=10;
+    bool resumeLock,titleMode,secondTab,soundTab;
+    int closedFrame=-1;
+    RectTransform overlay,dialog;
     void Panels(int id){
-        if(panel==0&&id!=0){resumeLock=locked;Mouse(false);CancelBeret(false);}
-        if(window){window.gameObject.SetActive(false);Destroy(window.gameObject);}
-        panel=id;rebinding=-1;
-        if(id==0){Mouse(resumeLock);PlayerPrefs.Save();RefreshHud(0);return;}
+        if(panel==Walk&&id!=Walk){resumeLock=locked;Mouse(false);CancelBeret(false);}
+        if(overlay){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
+        foreach(var t in localImages)Destroy(t);
+        localImages.Clear();
+        dialog=null;panel=id;rebinding=-1;
+        if(id==Walk){
+            if(!checking)PlayerPrefs.Save();
+            closedFrame=Time.frameCount;Mouse(resumeLock);RefreshHud(0);return;
+        }
         hud.gameObject.SetActive(false);
-        if(id==4)SideMenu();else PaperPanel();
+        overlay=Box(canvas.transform,"Screen",0,0,0,0);overlay.anchorMin=Vector2.zero;overlay.anchorMax=Vector2.one;
+        window=Box(overlay,"Panel",-640,-360,1280,720,.5f,.5f);
+        switch(id){
+            case Title:TitleScreen();break;
+            case Menu:SideMenu();break;
+            case SavePage:case LoadPage:Slots();break;
+            case Gallery:PhotoAlbum();break;
+            case History:Backlog();break;
+            case PhotoView:ViewPhoto();break;
+            case Config:Settings();break;
+            default:PaperPanel();break;
+        }
     }
-    bool resumeLock;
+    void Back(){
+        if(dialog){CloseDialog();return;}
+        if(panel==Title){AskExit();return;}
+        if(panel==PhotoView){Panels(Gallery);return;}
+        if(panel==Menu){Panels(Walk);return;}
+        Panels(titleMode?Title:Menu);
+    }
     bool PanelInput(){
+        if(Time.frameCount==closedFrame)return true;
         bool esc=Input.GetKeyDown(KeyCode.Escape);
+        if(dialog){if(esc||Input.GetMouseButtonDown(1))CloseDialog();return true;}
         if(rebinding>=0){
-            if(esc)Panels(3);
+            if(esc)Panels(Config);
             else if(Input.anyKeyDown)foreach(KeyCode code in Enum.GetValues(typeof(KeyCode))){
                 if(code==KeyCode.None||code>=KeyCode.Mouse0||!Input.GetKeyDown(code))continue;
                 int old=Array.IndexOf(actual,code);
                 if(old>=0)actual[old]=actual[rebinding];
                 actual[rebinding]=code;
                 for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt("key"+keys[i],(int)actual[i]);
-                Panels(3);break;
+                Panels(Config);break;
             }
             return true;
         }
@@ -68,10 +96,20 @@ public partial class Yamate
             else if(Input.GetMouseButtonDown(0))posterZoom=!posterZoom;
             RefreshHud(Time.unscaledDeltaTime);return true;
         }
-        if(esc){Panels(panel==0?4:panel==4?0:4);return true;}
-        if(Down(KeyCode.M)){Panels(panel==1?0:1);return true;}
-        if(Down(KeyCode.I)){Panels(panel==2?0:2);return true;}
-        if(Down(KeyCode.O)){Panels(panel==3?0:3);return true;}
+        if(esc||panel!=Walk&&Input.GetMouseButtonDown(1)){
+            if(panel==Walk){secondTab=false;Panels(Menu);}else Back();
+            return true;
+        }
+        if(panel==Title){
+            TitleInput();return true;
+        }
+        if(panel==Menu&&Input.GetKeyDown(KeyCode.Tab)){SwapTab();return true;}
+        if(panel==PhotoView){BrowsePhoto();return true;}
+        if(panel==History){ScrollLog();return true;}
+        if(titleMode||panel is SavePage or LoadPage or Gallery)return true;
+        if(Down(KeyCode.M)){Panels(panel==MapPage?Walk:MapPage);return true;}
+        if(Down(KeyCode.I)){Panels(panel==Help?Walk:Help);return true;}
+        if(Down(KeyCode.O)){Panels(panel==Config?Walk:Config);return true;}
         return panel!=0;
     }
 
@@ -80,10 +118,8 @@ public partial class Yamate
     CanvasGroup bubble;
     Text message;
     RawImage media;
-    Sprite leaf;
     string picture;
-    static readonly Color Ink=new(.31f,.159f,.059f),Gold=new(.74f,.55f,.235f,.87f),
-        Green=new(.69f,.76f,.05f),Ivory=new(.995f,.981f,.959f,.973f);
+    static readonly Color Ink=new(.31f,.159f,.059f),Gold=new(.74f,.55f,.235f,.87f);
     static RectTransform Box(Transform parent,string name,float x,float y,float w,float h,float ax=0,float ay=1){
         var r=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
         r.SetParent(parent,false);r.pivot=new Vector2(0,1);
@@ -104,28 +140,12 @@ public partial class Yamate
         t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Overflow;t.verticalOverflow=VerticalWrapMode.Overflow;
         return t;
     }
-    void Clover(Transform parent,float x,float y,float size){
-        var r=Box(parent,"Clover",x,y,size,size);
-        var img=Fill(r,Green);img.sprite=leaf;
-    }
-    static Sprite FourLeaves(){
-        const int n=96;
-        var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);
-        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
-            float u=x-47.5f,v=y-47.5f,a=Mathf.Atan2(v,u)+.25f,r=Mathf.Sqrt(u*u+v*v);
-            float t=Mathf.Cos(4*a);
-            float side=44*Mathf.Pow((1+t)*.5f,.31f)-9*Mathf.Pow(Mathf.Abs(Mathf.Cos(2*a)),39);
-            tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(side-r)));
-        }
-        tex.Apply();return Sprite.Create(tex,new Rect(0,0,n,n),Vector2.one*.5f);
-    }
     void CreateOverlay(){
         var root=new GameObject("Clover",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
         canvas=root.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
         var scaler=root.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
+        scaler.referenceResolution=new Vector2(1280,720);scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
         new GameObject("Menu input",typeof(EventSystem),typeof(StandaloneInputModule));
-        leaf=FourLeaves();
         hud=Box(root.transform,"Walk",0,0,0,0);hud.anchorMax=Vector2.one;hud.anchorMin=Vector2.zero;
         guide=Box(hud,"Thirds",0,0,0,0);guide.anchorMin=Vector2.zero;guide.anchorMax=Vector2.one;
         for(int i=1;i<=2;i++){
@@ -134,16 +154,14 @@ public partial class Yamate
         }
         guide.gameObject.SetActive(false);
         reticle=Box(hud,"Beret",0,0,0,0,.5f,.5f);
-        Clover(reticle,-8,-8,16);reticle.gameObject.SetActive(false);
-        var tip=Box(hud,"Nearby",-144,-99,288,56,.5f,0);
+        Mark(reticle,-12,-12,24,false);reticle.gameObject.SetActive(false);
+        var tip=Box(hud,"Nearby",-147,-108,294,69,.5f,0);
         bubble=tip.gameObject.AddComponent<CanvasGroup>();bubble.blocksRaycasts=false;bubble.alpha=0;
-        Fill(tip,new Color(.88f,.8f,.59f,.48f));
-        Bar(tip,1,1,286,54,new Color(.13f,.096f,.084f,.81f));
-        Bar(tip,2,2,284,3,new Color(1,1,1,.11f));
-        message=Label(tip,"",14,0,250,56,18,new Color(.77f,1,.87f),TextAnchor.MiddleCenter);
+        Picture(tip,"Window",Art("window_window_base"),0,0,294,69).color=new Color(1,1,1,.67f);
+        message=Label(tip,"",12,0,250,64,18,new Color(.77f,1,.87f),TextAnchor.MiddleCenter);
         message.fontStyle=FontStyle.Bold;
         var shade=message.gameObject.AddComponent<Shadow>();shade.effectColor=new Color(0,0,0,.9f);shade.effectDistance=new Vector2(1.3f,-1.4f);
-        Clover(tip,258,27,23);
+        Mark(tip,251,28,36,true);
         media=Box(hud,"Memory",0,0,0,0,.5f,.5f).gameObject.AddComponent<RawImage>();
         media.raycastTarget=false;media.gameObject.SetActive(false);
     }
@@ -165,6 +183,7 @@ public partial class Yamate
         }
         string text=hidden||poster||image!=null||ready?"":clock<toastEnd?toast:Hint();
         if(text!="")message.text=text;
+        if(text!="")pageLeaf.uvRect=new Rect(0,.96f-((int)(clock*20)%25)*.04f,1,.04f);
         bubble.alpha=Mathf.MoveTowards(bubble.alpha,text==""?0:1,dt*6);
     }
     string Hint(){

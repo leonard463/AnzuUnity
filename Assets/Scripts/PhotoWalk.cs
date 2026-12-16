@@ -83,7 +83,8 @@ public partial class Yamate
         if(Down(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))Shutter();
     }
     void Shutter(){
-        string path=Path.Combine(Application.persistentDataPath,"Photos");Directory.CreateDirectory(path);
+        Note("拍下了一张纪念照。","photo");
+        string path=Path.Combine(dataRoot,"Photos");Directory.CreateDirectory(path);
         var filename=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png";
         savePicture=true;hud.gameObject.SetActive(false);ScreenCapture.CaptureScreenshot(Path.Combine(path,filename));
         if(station>=0&&station<3){
@@ -96,5 +97,5 @@ public partial class Yamate
         Invoke(nameof(ShowHud),.08f);
         Say(album==7?"纪念照已集齐 · 树下可读绘本":"照片已保存");
     }
-    void ShowHud(){savePicture=false;hud.gameObject.SetActive(true);}
+    void ShowHud(){savePicture=false;RefreshHud(0);}
 }

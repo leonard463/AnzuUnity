@@ -29,7 +29,10 @@ public partial class Yamate : MonoBehaviour
         album=PlayerPrefs.GetInt("YamateAlbum");
         Application.targetFrameRate=90;
         InitUI();LightScene();Home(false);
-        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-anzu-check")>=0)StartCoroutine(CheckPlayer());
+        checking=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-anzu-check")>=0;
+        OpenJournal();
+        if(!Application.isBatchMode||checking)Panels(Title);
+        if(checking)StartCoroutine(CheckPlayer());
     }
     void Say(string message){toast=message;toastEnd=clock+1.85f;}
     void Mouse(bool grab){
@@ -53,14 +56,15 @@ public partial class Yamate : MonoBehaviour
     }
     void Outfit(){
         actor.uniform=!actor.uniform;actor.Dress();
-        Voice(actor.uniform?"uniform":"alice");
+        string sound=actor.uniform?"uniform":"alice";
+        Voice(sound);Note(actor.uniform?"换上了校服。":"换上了爱丽丝服。",sound);
     }
     void Pose(int i){
         if(frozen)return;
         if(activity is "ladder" or "heart")return;
         if(activity!=""&&!Seated)Leave();
         pose=i;
-        if(i==0)Voice("wave");
+        if(i==0){Voice("wave");Note("向镜头挥手。","wave");}
     }
     Vector3 Direction(){
         float x=(Held(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Held(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);

@@ -12,6 +12,8 @@ if ($Task -eq 'Open'){
 if ($Task -eq 'Import'){
     & "$PSScriptRoot/Surfaces.ps1"
     if (!(Test-Path 'Tools/node_modules/@napi-rs/canvas-win32-x64-msvc')){npm install --prefix Tools --no-audit --no-fund}
+    node Tools/clover.cjs
+    if($LASTEXITCODE){throw 'Clover UI import failed'}
     node Tools/extract.cjs content motion
     if($LASTEXITCODE){throw 'Scene extraction failed'}
     node Tools/prepare.cjs

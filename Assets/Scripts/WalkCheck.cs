@@ -1,6 +1,8 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using System.Collections.Generic;
 
 // Opt-in standalone smoke check. The player starts silent and exits by itself.
 public partial class Yamate
@@ -30,12 +32,76 @@ public partial class Yamate
             if(!ok)failures++;
         }
         Vector3 start=pos;
-        for(int frame=0;frame<=694;frame++){
+        void ClickOn(string key){
+            var root=dialog?dialog:window;
+            root.Find(key).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+        }
+        void Tap(string key){
+            Canvas.ForceUpdateCanvases();
+            var root=dialog?dialog:window;
+            var rect=(RectTransform)root.Find(key);
+            var p=new PointerEventData(EventSystem.current){
+                position=RectTransformUtility.WorldToScreenPoint(cameraRig,rect.TransformPoint(rect.rect.center))
+            };
+            var hits=new List<RaycastResult>();
+            EventSystem.current.RaycastAll(p,hits);
+            var target=hits.Count==0?null:ExecuteEvents.GetEventHandler<IPointerClickHandler>(hits[0].gameObject);
+            Verify("pointer "+key,target==rect.gameObject);
+            if(target==rect.gameObject){
+                ExecuteEvents.Execute(target,p,ExecuteEvents.pointerEnterHandler);
+                ExecuteEvents.Execute(target,p,ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.Execute(target,p,ExecuteEvents.pointerUpHandler);
+                ExecuteEvents.Execute(target,p,ExecuteEvents.pointerClickHandler);
+            }
+            else ClickOn(key);
+        }
+        for(int frame=-163;frame<=694;frame++){
             yield return null;
             switch(frame){
+                case -154:
+                    Grab("player-title");Verify("first launch",panel==Title&&!HasSlot(-1));
+                    SetScene(1);break;
+                case -148:Grab("player-sunset");SetScene(1);break;
+                case -142:Grab("player-title-night");SetScene(1);break;
+                case -136:Grab("player-dawn");SetScene(1);Tap("title_extra");break;
+                case -130:Grab("player-album");Tap("extra_cg_item0");break;
+                case -125:
+                    Verify("postcards",panel==PhotoView);ChangePhoto(1);Back();Back();
+                    ClickOn("title_config");ClickOn("config_tab_sound");break;
+                case -117:Grab("player-sound");ClickOn("config_tab_game");ClickOn("config_back");ClickOn("title_exit");break;
+                case -111:Grab("player-dialog");Tap("dialog_no");Verify("cancel exit",!dialog&&panel==Title);
+                    ClickOn("title_start");break;
+                case -103:Verify("start walk",panel==Walk&&!titleMode);Panels(Menu);ClickOn("quickmenu_q_save");break;
+                case -97:
+                    Verify("quick save",HasSlot(0)&&ReadSlot(0).thumb.Length>500);
+                    Panels(Menu);window.Find("quickmenu_q_load").GetComponent<CloverButton>().hover(true);break;
+                case -92:Grab("player-quick");ClickOn("quickmenu_q_load");ClickOn("dialog_yes");break;
+                case -86:Verify("quick load",panel==Walk&&Vector3.Distance(pos,start)<.12f);
+                    Outfit();Sky(true);Home(true);break;
+                case -79:Panels(Menu);ClickOn("quickmenu_save");ClickOn("save_page10");ClickOn("save_data7");break;
+                case -73:Grab("player-save");Tap("save_data7");Verify("confirm overwrite",dialog);
+                    ClickOn("dialog_no");Back();ClickOn("quickmenu_title");ClickOn("dialog_yes");break;
+                case -67:ClickOn("title_continue");Verify("continue",panel==Walk&&coast&&night&&actor.uniform);
+                    Home(false);Outfit();Sky(false);break;
+                case -60:Panels(Menu);ClickOn("quickmenu_load");break;
+                case -54:Grab("player-load");ClickOn("save_data7");ClickOn("dialog_yes");
+                    Verify("manual slot 80",coast&&actor.uniform&&night&&Vector3.Distance(pos,ReadSlot(80).position)<.05f);break;
+                case -48:Panels(Menu);ClickOn("quickmenu_tab");break;
+                case -42:Grab("player-tab");ClickOn("Album");Back();ClickOn("quickmenu_tab");
+                    ClickOn("quickmenu_title");ClickOn("dialog_yes");ClickOn("title_load");ClickOn("save_data_q");
+                    Verify("load from title",!coast&&!night&&!actor.uniform&&panel==Walk);break;
+                case -37:
+                    Pose(0);Outfit();Home(true,true);Note("沿海岸来到爪木埼。");Note("在海岬眺望灯塔。");
+                    Panels(Menu);ClickOn("quickmenu_backlog");break;
+                case -32:
+                    Grab("player-log");ClickOn("backlog_pagedown");Verify("log pages",logPage==1);
+                    ClickOn("backlog_pageup");ClickOn("Visit2");ClickOn("dialog_yes");
+                    Verify("revisit",panel==Walk&&!coast&&actor.uniform);break;
+                case -28:Panels(Menu);ClickOn("quickmenu_title");ClickOn("dialog_yes");break;
+                case -20:Grab("player-resume");ClickOn("title_start");break;
                 case 22:Verify("quiet arrival",panel==0&&bubble.alpha==0);Grab("player");Panels(4);break;
                 case 34:
-                    Grab("player-menu");window.Find("Help").GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
+                    Grab("player-menu");Tap("Help");
                     Verify("menu to help",panel==2);break;
                 case 43:Grab("player-help");Panels(3);break;
                 case 51:Grab("player-settings");Panels(1);break;
@@ -72,7 +138,12 @@ public partial class Yamate
                 case 640:
                     Debug.Log($"Anzu: lamp target={destination} travel={travel:F3} elapsed={clock-tossAt:F3} landed={landed}");
                     Verify("lamp on impact",night&&destination==Souvenir.Lamp);break;
-                case 683:Verify("lamp return",!airborne);break;
+                case 683:
+                    Verify("lamp return",!airborne);
+                    File.Copy(Path.Combine(path,"player-church.png"),Path.Combine(dataRoot,"Photos","test.png"));
+                    OpenAlbum();break;
+                case 687:Grab("player-photos");Tap("extra_cg_item0");break;
+                case 691:Verify("local album",panel==PhotoView&&photos.Length==1&&localImages.Count==1);Back();break;
             }
             if(panel==0){
                 clock+=dt;
