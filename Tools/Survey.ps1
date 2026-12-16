@@ -1,10 +1,11 @@
 param(
     [ValidateSet('before','after','home','motion','ride','entry','profile')][string]$Pass='home',
-    [string]$Player="Build/Win64/Clover Day's Anzu Edition.exe",
+    [string]$Player,
     [string]$Destination='Logs'
 )
 $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot/.."
+if(!$Player){$Player=& "$PSScriptRoot/Package.ps1"}
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 $log=Join-Path (Resolve-Path -LiteralPath $Destination).Path "cape$Pass.log"
 $exe=(Resolve-Path -LiteralPath $Player).Path

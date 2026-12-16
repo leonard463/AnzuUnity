@@ -32,7 +32,7 @@ if ($Task -eq 'Import'){
 $log="$project\Logs\$Task.log"
 $flags=@('-batchmode','-noaudio','-force-d3d11','-logFile',"`"$log`"")
 if ($Task -eq 'Check'){
-    $unity="$project\Build\Win64\Clover Day's Anzu Edition.exe"
+    $unity=& "$PSScriptRoot/Package.ps1"
     $flags+='-anzu-check'
 } else {
     $method=@{Import='YamateImport.Generate';Preview='WalkPreview.Run';Build='YamateImport.Build'}[$Task]
@@ -42,4 +42,8 @@ if ($Task -eq 'Check'){
 $job=Start-Process -FilePath $unity -ArgumentList $flags -WindowStyle Hidden -PassThru -Wait
 Select-String -Path $log -Pattern '^Anzu:|error CS|Shader error|BuildFailed' | ForEach-Object { $_.Line }
 if($job.ExitCode){throw "Unity returned $($job.ExitCode). See $log"}
+if($Task -eq 'Build'){
+    if(!(Select-String -LiteralPath $log -SimpleMatch 'Anzu: Succeeded')){throw 'Check build report'}
+    & "$PSScriptRoot/Package.ps1" -Install
+}
 
