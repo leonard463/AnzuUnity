@@ -37,7 +37,9 @@ public partial class Yamate
             Debug.Log("Anzu: "+label+(ok?" PASS":" FAIL"));
             if(!ok)failures++;
         }
-        Vector3 start=pos;
+        Vector3 start=pos,prior=pos;
+        float ladderDelta=0;
+        bool consumed=true,sawImpact=false;
         void ClickOn(string key){
             var root=dialog?dialog:window;
             root.Find(key).GetComponent<UnityEngine.UI.Button>().onClick.Invoke();
@@ -61,7 +63,7 @@ public partial class Yamate
             }
             else ClickOn(key);
         }
-        for(int frame=-163;frame<=997;frame++){
+        for(int frame=-163;frame<=2244;frame++){
             yield return null;
             switch(frame){
                 case -154:
@@ -116,9 +118,17 @@ public partial class Yamate
                 case 78:Grab("player-alice");DressForShot(true);break;
                 case 99:Grab("player-pose");start=pos;break;
                 case 118:Grab("player-hold");break;
-                case 142:Grab("player-throw");Verify("hat stays on, spare in flight",actor.pieces[System.Array.IndexOf(actor.tags,24)].enabled&&airborne&&actor.beret.gameObject.activeSelf);break;
+                case 137:
+                    Grab("player-windup");
+                    Verify("wrist behind shoulder",actor.transform.InverseTransformPoint(actor.wrist.position).z>.23f&&!released);
+                    break;
+                case 144:
+                    Grab("player-release");
+                    Verify("release from forward reach",released&&actor.transform.InverseTransformPoint(startHat).z<-.37f);
+                    break;
+                case 153:Grab("player-throw");Verify("hat stays on, spare in flight",actor.pieces[System.Array.IndexOf(actor.tags,24)].enabled&&airborne&&actor.beret.gameObject.activeSelf);break;
                 case 161:Verify("moving during throw",Vector3.Distance(pos,start)>1&&actor.FabricMotion>.15f);break;
-                case 205:Verify("beret returned",!airborne&&!ready&&!actor.beret.gameObject.activeSelf);Home(false);DressForShot(false);RotateView(0,-88);break;
+                case 205:Verify("no handward flight after impact",sawImpact&&consumed);Verify("no return after flight",!airborne&&!ready&&!actor.beret.gameObject.activeSelf);Home(false);DressForShot(false);RotateView(0,-88);break;
                 case 220:Grab("player-sky");Verify("zenith",lens.forward.y>.999f);RotateView(370,-270);break;
                 case 228:Verify("full pitch",Mathf.Abs(lens.forward.y)<.01f);Frame(0);break;
                 case 247:Grab("player-church");TestLens(new Vector3(-4.77f,1.52f,-4.73f),new Vector3(-2.35f,1.51f,4.57f),62);break;
@@ -134,18 +144,18 @@ public partial class Yamate
                 case 452:Grab("player-air");TogglePhoto();Home(false);break;
                 case 454:yaw=-75;pitch=-2;break;
                 case 467:BeretInput(true,true);break;
-                case 519:
-                    Debug.Log($"Anzu: throw target={destination} travel={travel:F3} elapsed={clock-tossAt:F3} landed={landed}");
-                    Verify("pool on impact",showUntil>clock&&destination==Souvenir.Pool);break;
-                case 555:Verify("second return",!airborne&&!actor.beret.gameObject.activeSelf);Home(false);break;
+                case 530:
+                    Debug.Log($"Anzu: throw target={destination} travel={travel:F3} elapsed={clock-tossAt:F3} airborne={airborne}");
+                    Verify("pool hit consumes spare",showUntil>clock&&destination==Souvenir.Pool&&!airborne&&!actor.beret.gameObject.activeSelf);break;
+                case 555:Verify("spare stays hidden",!airborne&&!actor.beret.gameObject.activeSelf);Home(false);break;
                 case 557:
                     var delta=lampPositions[0]-Vector3.up*.55f-pos-Vector3.up*1.26f;
                     yaw=Quaternion.LookRotation(delta).eulerAngles.y;pitch=Quaternion.LookRotation(delta).eulerAngles.x;break;
                 case 640:
-                    Debug.Log($"Anzu: lamp target={destination} travel={travel:F3} elapsed={clock-tossAt:F3} landed={landed}");
+                    Debug.Log($"Anzu: lamp target={destination} travel={travel:F3} elapsed={clock-tossAt:F3} airborne={airborne}");
                     Verify("lamp on impact",night&&destination==Souvenir.Lamp);break;
                 case 683:
-                    Verify("lamp return",!airborne);
+                    Verify("lamp consumes spare",!airborne);
                     File.Copy(Path.Combine(path,"player-church.png"),Path.Combine(dataRoot,"Photos","test.png"));
                     OpenAlbum();break;
                 case 687:Grab("player-photos");Tap("extra_cg_item0");break;
@@ -171,6 +181,49 @@ public partial class Yamate
                 case 944:Grab("player-dress-night");Verify("walk during change",actor.uniform&&changing&&Vector3.Distance(pos,start)>.65f);break;
                 case 985:Verify("trail expired",!changing&&actor.uniform);break;
                 case 989:Outfit();Panels(Menu);Verify("pause settles change",!changing&&!actor.uniform);break;
+                case 995:
+                    Panels(Walk);DressForShot(true);Home(false);Sky(true);
+                    Warp(Gate+new Vector3(0,.32f,2.16f));yaw=180;pitch=-7;range=3.08f;break;
+                case 1015:Grab("player-gate");Visit();break;
+                case 1030:Grab("player-portal");Verify("gate closes before swap",!coast&&crossingGate&&iris.activeSelf);break;
+                case 1046:Grab("player-swap");Verify("night retained across crossing",night&&coast&&stars.activeInHierarchy);break;
+                case 1061:Grab("player-arrival");break;
+                case 1091:Grab("player-izunight");Verify("gate clears",!iris.activeSelf&&!crossingGate);Frame(0);break;
+                case 1110:Grab("player-heartnight");TestLens(new Vector3(-1.8f,4.52f,130),new Vector3(8.2f,15,160),58);break;
+                case 1132:Grab("player-galaxy");TestLens(new Vector3(-2.7f,5.62f,141),new Vector3(5.24f,15.3f,160),69);break;
+                case 1153:Grab("player-beacon");Sky(false);break;
+                case 1175:Grab("player-lighthouse");Verify("day hides galaxy",!stars.activeInHierarchy);Frame(1);break;
+                case 1194:Grab("player-path");TestLens(new Vector3(2.27f,21.05f,160),new Vector3(53,5,145),64);break;
+                case 1213:Grab("player-pacific");EndLens();Warp(new Vector3(0,6.55f,156.36f));yaw=0;pitch=-4;range=2.5f;Visit();break;
+                case 1248:
+                    Verify("tower door",opened&&Quaternion.Angle(door.localRotation,Quaternion.identity)>80);
+                    Warp(new Vector3(0,6.52f,160.38f));Visit();prior=pos;break;
+                case 1430:Grab("player-ladder");break;
+                case 1566:Grab("player-grip");break;
+                case 1576:Grab("player-stepup");break;
+                case 1589:Grab("player-crest");break;
+                case 1600:Grab("player-topstep");break;
+                case 1626:
+                    Grab("player-decktop");Verify("camera clears gallery railing",Vector3.Distance(lens.position,pos+Vector3.up) >1.55f);
+                    Debug.Log($"Anzu: max ladder step={ladderDelta:F3}m deck={pos}");
+                    Verify("continuous step onto deck",ladderDelta<.095f&&pos.y>19.82f&&pos.z>161.83f&&motor.enabled&&activity=="");
+                    Visit();break;
+                case 1638:Verify("reverse climb",activity=="ladder"&&!up);break;
+                case 2027:
+                    Verify("walk after descent",motor.enabled&&activity==""&&pos.y<7);
+                    Warp(Return+Vector3.right*1.8f);Visit();break;
+                case 2096:Verify("return gate",!coast&&!stars.activeInHierarchy&&!iris.activeSelf);
+                    Home(false);Frame(1);break;
+                case 2118:Grab("player-chapel");Home(true);Frame(0);TestLens(new Vector3(.92f,.87f,31),new Vector3(-.9f,.69f,39),62);break;
+                case 2139:
+                    Grab("player-verge");EndLens();
+                    Warp(new Vector3(0,5.63f,141));
+                    yaw=0;range=2.47f;pitch=-39;break;
+                case 2155:
+                    var aim=Quaternion.LookRotation(Tower+Vector3.up*15.6f-pos-Vector3.up*.88f);
+                    yaw=aim.eulerAngles.y;pitch=aim.eulerAngles.x;break;
+                case 2169:Verify("short press winds up",WindingUp&&actor.transform.InverseTransformPoint(actor.wrist.position).z>.2f);break;
+                case 2243:Verify("tower hit brings back the Milky Way",destination==Souvenir.Tower&&night&&stars.activeInHierarchy&&!airborne);break;
             }
             if(panel==0){
                 clock+=dt;
@@ -179,10 +232,20 @@ public partial class Yamate
                 if(!photo){
                     Step(crossing?Vector3.forward:Vector3.zero,false,false,frame==431,false,dt);
                     Orbit();
-                    BeretInput(frame>=100&&frame<124||frame>=455&&frame<=467||frame>=558&&frame<570,false);
+                    BeretInput(frame>=100&&frame<124||frame>=455&&frame<=467||frame>=558&&frame<570||frame==2155,false);
                 }
                 if(!frozen)AnimatePlayer(dt);else actor.SampleFrozenFace(mood);
                 Effects(dt);Breeze(clock);RefreshHud(dt);
+                if(frame>=128&&frame<=145){
+                    var p=actor.transform;
+                    lens.SetPositionAndRotation(p.TransformPoint(-2.19f,1.38f,.97f),
+                        Quaternion.LookRotation(p.TransformPoint(0,1.08f,-.11f)-p.TransformPoint(-2.19f,1.38f,.97f)));
+                }
+                if(frame>=124&&frame<205&&shotTime>=tossAt){
+                    sawImpact=true;
+                    consumed&=!actor.beret.gameObject.activeSelf&&!airborne;
+                }
+                if(frame>=1248&&frame<=1626){ladderDelta=Mathf.Max(ladderDelta,Vector3.Distance(prior,pos));prior=pos;}
             }
             Canvas.ForceUpdateCanvases();cameraRig.Render();
             if(movie&&frame>=700&&frame<904)Grab((frame-700).ToString("D4"),true);

@@ -181,7 +181,7 @@ public partial class Yamate
             media.rectTransform.sizeDelta=size*scale;
             media.rectTransform.anchoredPosition=(poster||fortune?Vector2.zero:new Vector2(-380,167))+new Vector2(-size.x,size.y)*scale*.5f;
         }
-        string text=hidden||poster||image!=null||ready?"":clock<toastEnd?toast:Hint();
+        string text=iris.activeSelf||hidden||poster||image!=null||ready?"":clock<toastEnd?toast:Hint();
         if(text!="")message.text=text;
         if(text!="")pageLeaf.uvRect=new Rect(0,.96f-((int)(clock*20)%25)*.04f,1,.04f);
         bubble.alpha=Mathf.MoveTowards(bubble.alpha,text==""?0:1,dt*6);

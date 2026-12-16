@@ -39,6 +39,14 @@ class LocalTextures : AssetPostprocessor
             t.alphaIsTransparency = true;
             t.mipMapsPreserveCoverage = true;
         }
+        if (name=="MilkyWay"){
+            t.maxTextureSize=8192;
+            t.sRGBTexture=false;
+            t.alphaSource=TextureImporterAlphaSource.None;
+            t.textureCompression=TextureImporterCompression.CompressedHQ;
+            t.filterMode=FilterMode.Trilinear;
+            t.wrapModeV=TextureWrapMode.Clamp;
+        }
         if (name is "BayDay" or "BayNight")
         {
             t.maxTextureSize = 8192;

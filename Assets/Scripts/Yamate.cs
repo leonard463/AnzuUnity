@@ -44,13 +44,15 @@ public partial class Yamate : MonoBehaviour
     }
     public void Home(bool toCape,bool fromPortal=false)
     {
+        if(!fromPortal&&iris.activeSelf)EndGate();
         EndChange();
         coast=toCape;park.SetActive(!coast);cape.SetActive(coast);
         photo=scope=false;CancelBeret(true);pose=-1;station=-1;mood=0;slide=flip=vy=wet=0;jumps=0;speed=Vector3.zero;
         activity="";wishUntil=showUntil=toastEnd=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);
         actor.gameObject.SetActive(true);
         Warp(coast?new Vector3(2.53f,.12f,27.52f):fromPortal?new Vector3(-8.15f,1.08f,-47.8f):new Vector3(-8.16f,-.84f,2.04f));
-        yaw=coast?19.65f:fromPortal?180:-91.85f;pitch=-2;range=coast?7.52f:3.4f;
+        yaw=coast?(fromPortal&&night?-10:19.65f):fromPortal?180:-91.85f;
+        pitch=coast&&night&&fromPortal?-11:-2;range=coast?7.52f:3.4f;
         actor.transform.rotation=Quaternion.Euler(0,coast?yaw+180:yaw,0);
         actor.Sample("idle",0,0,0,0,true);
         Sky(night);Theme();Orbit();
@@ -112,6 +114,7 @@ public partial class Yamate : MonoBehaviour
     void AnimatePlayer(float dt)
     {
         string action=activity;
+        if(action=="ladder"&&overRim>.3f)action="idle";
         if(action=="heart")action="place";
         if(action=="sit")action=hug&&actionTime<4.78f?"hug":playingToy?"plush":"sit";
         if(pose>=0&&activity=="")action="pose"+pose;
@@ -123,6 +126,7 @@ public partial class Yamate : MonoBehaviour
         }
         actor.Sample(action,mood,dt,flip>0?360*Mathf.SmoothStep(0,1,flip/.69f):0,wet);
         UpdateBeret(dt);
+        if(activity=="ladder"&&overRim>0)actor.ClimbOut(overRim);
         if(photo&&station<0&&!frozen&&activity==""){
             Vector3 toCam=lens.position-actor.head.position;
             var facing=-actor.transform.forward;

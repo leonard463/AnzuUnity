@@ -30,8 +30,12 @@ public partial class Yamate
         // Slide off the character's centreline when looking straight up.
         float sky=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.93f,-dir.y));
         target+=rotation*Vector3.right*(sky*.94f);
-        if(Physics.SphereCast(target,.084f,dir,out var hit,d,1))d=Mathf.Max(.22f,hit.distance-.05f);
-        Vector3 eye=target+d*dir;
+        // Let the boom pass over the gallery rail when leaving the hatch.
+        float lift=coast&&Gap(Tower)<3.3f&&!Seated?.68f*Mathf.SmoothStep(0,1,(pos.y-18.76f)/.86f):0;
+        var pivot=target+Vector3.up*lift;
+        if(Physics.SphereCast(pivot,.084f,dir,out var hit,d,1))d=Mathf.Max(.22f,hit.distance-.05f);
+        Vector3 eye=pivot+d*dir;
+        if(lift>0)rotation*=Quaternion.AngleAxis(Mathf.Atan2(lift*Mathf.Cos(pitch*Mathf.Deg2Rad),d+lift*dir.y)*Mathf.Rad2Deg,Vector3.right);
         eye.y=Mathf.Max(eye.y,actor.transform.position.y+(Seated?.84f:.44f));
         lens.SetPositionAndRotation(eye,rotation);cameraRig.fieldOfView=42;
     }

@@ -9,7 +9,7 @@ function Get-ScanFile($file, $path){
     if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.md5){throw "Checksum mismatch for $path"}
     Write-Output $path
 }
-foreach ($id in 'white_plaster_02','leafy_grass','tree_bark_03','red_brick','wood_table_001','shrub_04','jacaranda_tree') {
+foreach ($id in 'seaside_rock','gravel_concrete_03','japanese_cedar_planks','white_plaster_02','leafy_grass','tree_bark_03','red_brick','wood_table_001','shrub_04','jacaranda_tree') {
     if (!(Test-Path "Local/$id.json")) {
         curl.exe -fsSL --retry 2 -A 'AnzuYamate/0.1 (personal Unity game development)' --max-time 20 -o "Local/$id.json" "https://api.polyhaven.com/files/$id"
     }
@@ -27,4 +27,10 @@ foreach ($id in 'white_plaster_02','leafy_grass','tree_bark_03','red_brick','woo
         Get-ScanFile $d.Diffuse.'2k'.jpg "$raw/$id.jpg"
         Get-ScanFile $d.nor_gl.'2k'.jpg "$raw/$id-normal.jpg"
     }
+}
+$stars="$raw/starmap_2020_8k_gal.exr"
+$sha='D70924422D3E0159764B16A19658784BEFCF73B97E06E5C16614860C1514BB58'
+if (!(Test-Path $stars) -or (Get-FileHash $stars).Hash -ne $sha) {
+    curl.exe -fsSL --retry 2 --max-time 360 -o $stars 'https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/starmap_2020_8k_gal.exr'
+    if ((Get-FileHash $stars).Hash -ne $sha){throw 'Star map checksum mismatch'}
 }

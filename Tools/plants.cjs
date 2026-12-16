@@ -74,7 +74,8 @@ async function plant(id,zone){
  }
 }
 async function main(){
- for(const k of ['white_plaster_02','tree_bark_03','leafy_grass','wood_table_001','red_brick']){
+ fs.copyFileSync(raw+'starmap_2020_8k_gal.exr',out+'MilkyWay.exr');
+ for(const k of ['seaside_rock','gravel_concrete_03','japanese_cedar_planks','white_plaster_02','tree_bark_03','leafy_grass','wood_table_001','red_brick']){
    for(const ext of ['.jpg','-normal.jpg'])fs.copyFileSync(raw+k+ext,out+k+ext);
  }
  await plant('jacaranda_tree','Sapling');await plant('shrub_04','Fern');

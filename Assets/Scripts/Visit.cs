@@ -66,15 +66,14 @@ public partial class Yamate
             Leave();Begin("pray");actor.transform.rotation=Quaternion.identity;Voice("pray");return;
         }
         if(activity!=""){Leave();return;}
-        if(Gap(coast?Return:Gate)<3.12f){Home(!coast,true);Note(coast?"沿海岸来到爪木埼。":"穿过传送门，回到山手公园。");return;}
+        if(Gap(coast?Return:Gate)<3.12f){EnterGate();return;}
         if(coast){
             if(Gap(new Vector3(0,0,30))<2.15f){
                 Begin("heart");Note("把布偶放在海边的心形框上。");actor.transform.rotation=Quaternion.Euler(0,180,0);return;
             }
             if(Gap(Tower)<4.8f&&pos.z<159&&pos.y<10){opened=true;Note("打开了灯塔的门。");Say("门已打开 · 走到梯子边按 U");return;}
             if(Gap(Tower)<2.9f&&pos.z>159){
-                Begin("ladder");up=pos.y<15;actor.transform.rotation=Quaternion.Euler(0,180,0);
-                motor.enabled=false;return;
+                StartClimb();return;
             }
             return;
         }
@@ -109,14 +108,7 @@ public partial class Yamate
             book.SetActive(true);book.transform.localScale=Vector3.one*(sit?.78f:1);
             book.transform.SetPositionAndRotation(p.TransformPoint(0,sit?.38f:1.116f,sit?-.349f:-.30f),p.rotation*Quaternion.Euler(sit?-44:12,0,0));
         }
-        if(activity=="ladder"){
-            float h=Clamp01((t-.53f)/6.6f);
-            var step=new Vector3(0,6.48f+13.426f*(up?h:1-h),161.13f);
-            transform.position=Vector3.Lerp(returnPoint,step,Clamp01(t/.53f));actor.transform.position=pos;
-            if(t>7.14f){
-                Warp(new Vector3(0,up?19.98f:6.54f,up?162.09f:160.18f));activity="";yaw=up?57:180;Note(up?"登上灯塔，远眺海岸。":"回到了灯塔下。");
-            }
-        }
+        if(activity=="ladder")Climb(t,dt);
         if(activity=="heart"){
             float f=Clamp01((t-.4f)/.94f);
             actor.transform.position=Vector3.Lerp(pos,new Vector3(0,.03f,29.64f),Clamp01(t*3))+Vector3.up*(4*1.16f*f*(1-f));
@@ -154,7 +146,7 @@ public partial class Yamate
     }
     void Effects(float dt)
     {
-        ChangeFrame();
+        GateFrame();ChangeFrame();
         if(opened)door.localRotation=Quaternion.RotateTowards(door.localRotation,Quaternion.Euler(0,87.66f,0),135*dt);
         if(!confetti){
             var fx=new GameObject("Petals and ripples").transform;

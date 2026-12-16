@@ -10,6 +10,8 @@ public partial class AnzuRig
     Vector3 drift,driftRate,previousSpeed;
     float heading,turn,turnRate;
     public Transform wrist {get;private set;}
+    public const float LetGo=.40f;
+    public Vector3 Grip=>Vector3.LerpUnclamped(wrist.position,joints[244].position,1.35f)+transform.up*.043f;
     Transform upper,elbow;
     public float FabricMotion=>drift.magnitude;
     void SetupMotion(){
@@ -54,12 +56,41 @@ public partial class AnzuRig
             float wave=Sin(3.8f*clock+i*.71f)*.43f;
             joints[i].localRotation*=Quaternion.Euler(-k*drift.z+wave+lift*.16f,turn*k*.55f,k*drift.x+wave);
         }
-        if(reach<=0)return;
-        void Guide(Transform joint,Transform child,Vector3 local){
-            var delta=Quaternion.FromToRotation(child.position-joint.position,transform.TransformDirection(local));
-            joint.rotation=Quaternion.Slerp(Quaternion.identity,delta,reach)*joint.rotation;
+        if(reach>0||swing>0&&swing<.83f)ThrowPose(reach,swing);
+    }
+
+    // Character space is -Z forward and -X on her right.
+    void ThrowPose(float reach,float t){
+        float Phase(float from,float to)=>SmoothStep(0,1,InverseLerp(from,to,t));
+        float load=Phase(0,.25f),lead=Phase(.255f,.345f),snap=Phase(.31f,LetGo);
+        float finish=Phase(LetGo,.58f);
+        float weight=t>0?Max(reach,load)*(1-Phase(.56f,.83f)):reach;
+        float twist=(31*load-62*Phase(.24f,.428f))*weight;
+        float lean=(8*load-23*Phase(.29f,.49f))*weight;
+        TurnJoint(125,lean,twist);
+        TurnJoint(127,-lean*.78f,-twist*.86f);
+
+        Vector3 Path(Vector3 hold,Vector3 back,Vector3 high,Vector3 release,Vector3 cross){
+            Vector3 pull=Vector3.Slerp(hold,back,load);
+            Vector3 whip=Vector3.Slerp(Vector3.Slerp(pull,high,lead),release,snap);
+            return Vector3.Slerp(whip,cross,finish);
         }
-        Guide(upper,elbow,Vector3.Lerp(new(-.7f,-.46f,-.32f),new(-.22f,.31f,-1),swing));
-        Guide(elbow,wrist,Vector3.Lerp(new(-.24f,.81f,-.53f),new(.1f,.18f,-1),swing));
+        AimJoint(upper,elbow,Path(new(-.7f,-.46f,-.32f),new(-.62f,.05f,.89f),
+            new(-.7f,.47f,-.56f),new(-.21f,.35f,-1),new(.32f,-.57f,-.78f)),weight);
+        AimJoint(elbow,wrist,Path(new(-.24f,.81f,-.53f),new(-.23f,.91f,.4f),
+            new(-.19f,.98f,.08f),new(.18f,.18f,-1),new(.73f,-.57f,-.46f)),weight);
+        AimJoint(wrist,joints[244],Path(new(-.32f,.17f,-1),new(-.47f,.36f,.82f),
+            new(-.67f,.9f,.12f),new(.1f,.05f,-1),new(.73f,-.67f,-.21f)),weight);
+        float brace=load*weight;
+        AimJoint(joints[212],joints[214],Vector3.Slerp(new(.48f,-.35f,-1),new(.59f,-.59f,.61f),lead),brace);
+        AimJoint(joints[214],joints[216],Vector3.Slerp(new(-.32f,.15f,-1),new(.23f,-1,-.34f),snap),brace);
+    }
+    void TurnJoint(int index,float bend,float twist){
+        joints[index].rotation=Quaternion.AngleAxis(twist,transform.up)*
+            Quaternion.AngleAxis(bend,transform.right)*joints[index].rotation;
+    }
+    void AimJoint(Transform joint,Transform child,Vector3 direction,float weight){
+        var delta=Quaternion.FromToRotation(child.position-joint.position,transform.TransformDirection(direction));
+        joint.rotation=Quaternion.Slerp(Quaternion.identity,delta,weight)*joint.rotation;
     }
 }

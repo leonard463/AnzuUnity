@@ -60,6 +60,10 @@ public static partial class YamateImport
                 boneIndex0=(int)v[i+11],boneIndex1=(int)v[i+12],boneIndex2=(int)v[i+13],boneIndex3=(int)v[i+14],
                 weight0=v[i+15],weight1=v[i+16],weight2=v[i+17],weight3=v[i+18]};
         }
+        if(part.zone=="Cape"){
+            if(part.kind=="art3")return Rushes(label,xyz);
+            ShapeCape(part,xyz,uv,colors);
+        }
         var tri=new int[part.indices];
         Buffer.BlockCopy(File.ReadAllBytes(Raw+(skin?part.indexFile:part.file+".i")),0,tri,0,tri.Length*4);
         // Shape the original flat foliage clusters into shallow sprays with curved normals.
@@ -71,7 +75,12 @@ public static partial class YamateImport
                 Vector3 center=(xyz[i]+xyz[i+3])*.5f;
                 Vector3 dx=xyz[i+1]-xyz[i],dy=xyz[i]-xyz[i+2];
                 Vector3 axis=normals[i]*(normals[i].y<0?-1:1);
-                float scale=part.kind=="art0"?.86f:.91f;
+                float scale=part.kind=="art0"?.86f:part.kind=="art4"?.75f:.91f;
+                if(part.kind=="art4"){
+                    float shade=.74f+.22f*Mathf.Sin(i*1.847f);
+                    colors[i]=new Color(shade,shade*1.14f,shade*.89f);
+                    center+=new Vector3(.12f*Mathf.Sin(i*3),.11f*Mathf.Cos(i*7),.1f*Mathf.Cos(i*11));
+                }
                 for(int j=0;j<=3;j++)for(int k=0;k<=3;k++){
                     float a=k/3f-.5f,b=j/3f-.5f;
                     var edge=a*dx+b*dy;
@@ -86,7 +95,10 @@ public static partial class YamateImport
             }
             xyz=verts.ToArray();normals=ns.ToArray();uv=tc.ToArray();tri=faces.ToArray();colors=cs.ToArray();
         }
-        mesh.vertices=xyz;mesh.normals=normals;mesh.uv=uv;mesh.triangles=tri;
+        bool rocks=part.file is "m74" or "m76" or "m77";
+        if(rocks)RockSurface(ref xyz,ref uv,ref colors,ref tri);
+        mesh.vertices=xyz;mesh.uv=uv;mesh.triangles=tri;
+        if(rocks)mesh.RecalculateNormals();else mesh.normals=normals;
         if(part.vc)mesh.colors32=colors;
         if(skin)mesh.boneWeights=weights;
         mesh.RecalculateTangents();mesh.RecalculateBounds();
@@ -134,12 +146,18 @@ public static partial class YamateImport
             color=(column?Tint("f9f6ec"):Tint("fffdf8"))*shade;
             color.a=1;
             // Fine painted masonry. Edges and relief come from the bevels and mouldings.
-            m.SetColor("_EmissiveColor",new Color(1220,1210,1195)*shade);
+            m.SetColor("_EmissiveColor",new Color(723,695,657)*shade);
             p.gloss=column?.43f:.29f;
             p.vc=false;
         }
         if(k=="deck0")p.gloss=.39f;
-        string scan=grass?"leafy_grass":bark?"tree_bark_03":wood?"wood_table_001":k=="b35f44"?"red_brick":"";
+        string scan=grass?"leafy_grass":bark?"tree_bark_03":wood?"japanese_cedar_planks":k=="b35f44"?"red_brick":"";
+        bool tower=p.zone=="Cape"&&k is "c4d0d7" or "f2f8ff" or "eff5f9";
+        if(white||column||tower)scan="white_plaster_02";
+        if(p.file is "m73" or "m75" or "m92" or "m0" or "m9" or "m10" or "m11" or "m29")scan="gravel_concrete_03";
+        if(p.file is "m74" or "m76" or "m77")scan="seaside_rock";
+        if(p.file=="m72")scan="leafy_grass";
+
         if(scan!=""){
             tex="";
             Texture2D Map(string suffix)=>AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Local/"+scan+suffix+".jpg");
@@ -148,14 +166,41 @@ public static partial class YamateImport
             m.SetFloat("_NormalScale",grass?.83f:.65f);
             m.SetTextureScale("_BaseColorMap",Vector2.one*(grass?.33f:bark?.84f:wood?.66f:.71f));
             if(grass)color=Tint(k is "465b36" or "325e39"?"7dc48d":"aeff9f");
-            if(wood)color=new Color(2.15f,3.55f,4.51f);
+            if(wood){
+                color=Tint(k is "704230" or "663522"?"ac6946":k=="bb826a"?"d29972":"bd805c");
+                m.SetFloat("_NormalScale",.31f);p.gloss=k=="bb826a"?.41f:.31f;
+                m.SetTextureScale("_BaseColorMap",Vector2.one*(k=="bb826a"?.32f:.24f));
+            }
+            if(white||column||tower){
+                if(tower)color=Tint("faf9f4");
+                m.SetTexture("_BaseColorMap",null);
+                m.SetFloat("_NormalScale",.057f);
+                m.SetTextureScale("_BaseColorMap",Vector2.one*.36f);
+                p.gloss=column?.42f:.29f;
+            }
+            if(scan=="gravel_concrete_03"){
+                color=Tint(p.file switch{"m75" or "m92"=>"9a8f83","m73"=>"ded9cb",_=>"ede6d3"});
+                if(p.file=="m73")color=new Color(1.39f,1.35f,1.28f);
+                m.SetFloat("_NormalScale",.53f);p.gloss=.24f;
+                m.SetTextureScale("_BaseColorMap",Vector2.one*(p.file=="m73"?1.17f:.62f));
+            }
+            if(scan=="seaside_rock"){
+                color=new Color(1.29f,1.37f,1.37f);
+                m.SetTextureScale("_BaseColorMap",Vector2.one*(p.file=="m74"?.096f:.27f));
+                p.gloss=.29f;
+            }
+            if(p.file=="m72"){
+                color=new Color(.65f,.78f,.66f);
+                m.SetTextureScale("_BaseColorMap",Vector2.one*1.73f);
+            }
             if(bark)color=Tint("958378");
             if(k=="b35f44")color=Tint("fac9b8");
         }
         if(k is "art0" or "art1" or "art2" or "art4")p.cut=.32f;
         if(k=="art0")color=Tint("ffeae8");
         if(k is "art1" or "art2" or "art4")color=Tint("b9c09d");
-        if(k=="art3")color=Tint("a3ad7e");
+        if(k=="art4"){tex="jacaranda_tree_leaves";color=Tint("a5c794");p.cut=.41f;}
+        if(k=="art3"){tex="";color=Color.white;p.gloss=.17f;p.cut=0;}
         if(p.tag==12)color=Tint("fff2e9");
         if(p.zone is "Sapling" or "Fern")color=new Color(1.12f,1.17f,.97f);
         if(!string.IsNullOrEmpty(tex))m.SetTexture("_BaseColorMap",Texture(tex));
@@ -271,6 +316,9 @@ public static partial class YamateImport
                 obj.AddComponent<MeshCollider>().sharedMesh=mesh;
             if(p.kind is "sea" or "pool" or "gate")r.shadowCastingMode=ShadowCastingMode.Off;
         }
+        BakeTide(areas["Cape"].transform);
+        Verges(areas["Cape"].transform);
+        Gallery(areas["Cape"].transform);
         Garden(areas);
         DeckGarden(areas["Park"].transform);
         areas["Door"].transform.SetParent(areas["Cape"].transform);
