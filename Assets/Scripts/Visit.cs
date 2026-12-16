@@ -12,23 +12,21 @@ public partial class Yamate
     Vector3 ripple;
     float drawTime,playEnd,wishUntil,showUntil;
     int wish;
-    bool Seated=>activity is "sit" or "lie";
+    bool Seated=>activity is "sit" or "lie" or "bath" or "wc";
     Vector3 Tower=>new Vector3(0,6.48f,160);
     Vector3 Tree=>new Vector3(-27.6f,-.8f,-33);
+    bool OnGround=>activity is "grass" or "push";
     void Begin(string name){
         activity=name;actionTime=0;pose=-1;CancelBeret(false);speed=Vector3.zero;
         returnPoint=pos;place=pos;prayed=false;playingToy=false;drawTime=4;
     }
     void Leave(){
-        if(Seated)Warp(returnPoint);
+        if(Seated||OnGround){Rise();return;}
         activity="";actor.transform.position=pos;book.SetActive(false);plush.SetActive(false);
     }
     void Rest(Vector3 seatPoint,Vector3 facing,bool rail,bool lie)
     {
-        Begin(lie?"lie":"sit");hug=rail;
-        place=seatPoint-Vector3.up*(lie?.67f:.74f);
-        actor.transform.rotation=Quaternion.LookRotation(-facing)*Quaternion.Euler(0,lie?90:0,0);
-        if(rail)Voice("rail");
+        Settle(seatPoint,facing,rail,lie);
     }
     static readonly Vector3[] benches={new(-23.23f,-.4f,-19.4f),new(-24.93f,-.4f,-27.7f)};
     bool TryRest(bool railOnly,bool lie,bool preview=false)
@@ -40,6 +38,7 @@ public partial class Yamate
             if(!preview)Rest(center+radial*rad+Vector3.up*(coast?14.49f:1.109f),-radial,true,false);return true;
         }
         if(coast||railOnly)return false;
+        if(pos.x+ParkRoadLength< -116)return HomeSeat(!preview)!="";
         Vector3 normal=Vector3.ProjectOnPlane(pos-Pool,Vector3.up).normalized;
         if(Abs(Gap(Pool)-11.79f)<1.53f&&normal.x<.3f&&!(normal.z<-.9f&&Abs(pos.x+16.8f)<2.6f)){
             if(!preview)Rest(Pool+normal*11.79f+Vector3.up*.7435f,-normal,false,lie);return true;
@@ -63,9 +62,10 @@ public partial class Yamate
     void Visit()
     {
         if(Seated&&!coast&&Mathf.Abs(pos.x+16.8f)<4.6f&&pos.z< -70.83f){
-            Leave();Begin("pray");actor.transform.rotation=Quaternion.identity;Voice("pray");return;
+            Rise("pray");return;
         }
         if(activity!=""){Leave();return;}
+        if(HomeSeat(true)!="")return;
         if(Gap(coast?Return:Gate)<3.12f){EnterGate();return;}
         if(coast){
             if(Gap(new Vector3(0,0,30))<2.15f){
@@ -88,8 +88,9 @@ public partial class Yamate
     {
         actionTime+=dt;
         float t=actionTime;
+        if(OnGround&&rising){phase-=dt;if(phase<=0)FinishRise();return;}
         if(Seated){
-            actor.transform.position=Vector3.Lerp(returnPoint,place,SmoothStep(0,1,t*2.4f))+Vector3.up*(Sin(PI*Clamp01(t*2.4f))*.31f);
+            RestTravel(dt);if(rising||!Seated)return;
             if(activity=="sit"&&t>=drawTime){
                 drawTime+=4;
                 if(Random.value<.5f&&(!hug||t>4.78f)){playingToy=true;playEnd=t+9.6f;drawTime=float.PositiveInfinity;}
@@ -136,16 +137,24 @@ public partial class Yamate
     void Birds(){birds=clock;flight=Quaternion.Euler(0,yaw,0)*Vector3.forward;}
     void ContextKeys()
     {
-        if(activity=="ladder")return;
+        if(activity=="ladder"||rising)return;
+        if(Down(KeyCode.N)){
+            if(!Riding&&AtPool)Wish();else CallPig();
+            return;
+        }
+        if(Riding)return;
         if(Down(KeyCode.U)){Visit();return;}
-        if(Down(KeyCode.P)){if(activity=="push")Leave();else{Begin("push");Voice("push");}}
+        if(Down(KeyCode.P)){if(Seated||activity=="grass"){Rise("push");return;}if(activity=="push")Leave();else{Begin("push");Voice("push");}}
         if(Down(KeyCode.B)||Down(KeyCode.Y)){
-            if(Seated){bool change=(activity=="sit")==Down(KeyCode.Y);Leave();if(change)TryRest(false,Down(KeyCode.Y));}else TryRest(false,Down(KeyCode.Y));
+            if(OnGround){Rise(Down(KeyCode.Y)?"lie":"sit");return;}
+            if(Seated){
+                bool change=pos.x+ParkRoadLength> -116&&activity==(Down(KeyCode.Y)?"sit":"lie");
+                Rise(change?(Down(KeyCode.Y)?"lie":"sit"):"");
+            }else TryRest(false,Down(KeyCode.Y));
         }
         if(Down(KeyCode.K)){gust=clock;gustCenter=pos;}
         if(Down(KeyCode.V))Birds();
         if(Down(KeyCode.Z)&&!coast&&Gap(friend)<2.25f){poster=true;Mouse(false);CancelBeret(false);}
-        if(Down(KeyCode.N)&&!coast&&Abs(Gap(Pool)-3.6f)<1.2f)Wish();
         if(Down(KeyCode.J)&&!coast&&pos.x> -9&&activity=="")LookOut();
     }
     void LookOut(){

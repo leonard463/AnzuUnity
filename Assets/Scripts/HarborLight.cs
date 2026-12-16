@@ -38,7 +38,7 @@ public partial class Yamate
         sun.transform.rotation=Quaternion.LookRotation(new Vector3(-7,-8,4));
         var volume=go.AddComponent<Volume>();volume.isGlobal=true;volume.priority=10;
         var profile=volume.profile;
-        profile.Add<VisualEnvironment>().skyType.Override(1);
+        WeatherSetup(profile);
         sky=profile.Add<HDRISky>();
         sky.skyIntensityMode.Override(SkyIntensityMode.Multiplier);
         exposure=profile.Add<Exposure>();
@@ -101,6 +101,7 @@ public partial class Yamate
         stars.SetActive(coast&&dark);
         lantern.SetColor("_EmissiveColor",dark?new Color(415000,521000,793000):Color.black);
         sea.SetFloat("_Dark",dark?1:0);
+        Weather(dark);
     }
     Mesh Stream(string title,Transform parent,int n,Color tint,out Vector3[] v){
         var go=new GameObject(title);go.transform.SetParent(parent,false);
@@ -127,7 +128,7 @@ public partial class Yamate
     }
     void Breeze(float time)
     {
-        if(coast)stars.transform.position=lens.position;
+        if(coast){stars.transform.position=lens.position;Spindrift(time);}
         else pool.SetTextureOffset("_BaseColorMap",new Vector2(time*.034f,time*.062f));
         for(int i=0;i<gulls.Length;i++){
             float s=time-birds;

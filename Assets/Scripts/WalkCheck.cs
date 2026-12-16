@@ -305,8 +305,14 @@ public partial class Yamate
                     Verify("coin peaks above hand",coin.position.y>coinOrigin.y+.22f&&wishUntil==0);
                     break;
                 case 2645:Verify("no slip before splash",wishUntil==0&&!media.gameObject.activeSelf);break;
-                case 2648:Verify("draw after splash",wishUntil>clock&&!coin.gameObject.activeSelf&&media.gameObject.activeSelf&&ripple==coinLanding);break;
-                case 2666:Grab("player-fortune");Home(true);
+                case 2648:Verify("draw after splash",wishUntil>clock&&!coin.gameObject.activeSelf&&!media.gameObject.activeSelf&&memory.gameObject.activeSelf&&ripple==coinLanding);break;
+                case 2666:
+                    Grab("player-fortune");
+                    Verify("draw anchored above spout",memory.transform.position==Pool+Vector3.up*5.12f&&memory.transform.localScale.x==memory.transform.localScale.y);
+                    ShowFountainPicture();
+                    Verify("picture supersedes draw",wishUntil==0&&showUntil>clock&&memory.sharedMaterial.GetTexture("_Picture").name.StartsWith("cg"));
+                    Wish();Verify("wish clears picture",!memory.gameObject.activeSelf&&coin.gameObject.activeSelf&&showUntil==0);
+                    Home(true);
                     TogglePhoto();TestLens(new Vector3(-41,-6,127),new Vector3(-14,-13,132),51);break;
                 case 2680:Grab("player-joints");TestLens(new Vector3(5,6,173),new Vector3(-2.5f,0,99),61);break;
                 case 2699:Grab("player-landward");break;
@@ -324,6 +330,7 @@ public partial class Yamate
                 if(frame>=2587&&frame<2646){
                     TestLens(pos+new Vector3(-.96f,1.19f,2.84f),pos+new Vector3(-.75f,1.13f,0),42);
                 }
+                if(frame>=2646&&frame<2666)TestLens(Pool+new Vector3(7,2.31f,3),Pool+Vector3.up*3.16f,53);
                 Effects(dt);Breeze(clock);RefreshHud(dt);
                 if(frame>=128&&frame<=145){
                     var p=actor.transform;

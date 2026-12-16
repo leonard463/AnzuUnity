@@ -39,11 +39,12 @@ public partial class Yamate
     {
         if(photo||scope)return;
         float h=slide>0||activity is "grass" or "push"||pose==7?.51f:Seated?.98f:.88f;
+        if(activity=="bath")h=1.29f;
         Vector3 target=actor.transform.position+Vector3.up*h;
         target+=Quaternion.Euler(0,yaw,0)*new Vector3(.53f,.38f,0)*reach;
         var rotation=Quaternion.Euler(pitch,yaw,0);
         var dir=rotation*Vector3.back;
-        float d=Mathf.Lerp(range,2.47f,reach);
+        float d=Mathf.Lerp(range,2.47f,reach)+(Riding?mountPhase*.971f:0);
         // Slide off the character's centreline when looking straight up.
         float sky=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.93f,-dir.y));
         target+=rotation*Vector3.right*(sky*.94f);

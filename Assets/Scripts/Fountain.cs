@@ -31,15 +31,22 @@ public partial class Yamate
         HDMaterial.ValidateMaterial(gold);
         coin.GetComponent<MeshRenderer>().sharedMaterial=gold;
     }
-    void ShowFountainPicture(){
-        showUntil=clock+8;
-        var mat=memory.sharedMaterial;
-        mat.SetTexture("_Picture",Resources.Load<Texture2D>("Local/cg"+Random.Range(0,pictures)));
+    int shownSlip;
+    void DisplayAtSpout(string texture){
+        var image=Resources.Load<Texture2D>("Local/"+texture);
+        memory.sharedMaterial.SetTexture("_Picture",image);
+        memory.transform.localScale=new Vector3(2.16f*image.width/image.height,2.16f,1);
         memory.gameObject.SetActive(true);
     }
+    void ShowFountainPicture(){
+        coin.gameObject.SetActive(false);coinAt=-10;wishUntil=0;
+        showUntil=clock+8;
+        DisplayAtSpout("cg"+Random.Range(0,pictures));
+    }
     void Wish(){
-        if(coin.gameObject.activeSelf||airborne)return;
-        CancelBeret(false);pose=-1;
+        if(coin.gameObject.activeSelf)return;
+        CancelBeret(true);pose=-1;
+        memory.gameObject.SetActive(false);showUntil=0;
         coinAt=clock;wishUntil=0;coinFree=false;
         coinLanding=Pool+Vector3.up*.283f+Vector3.ProjectOnPlane(pos-Pool,Vector3.up).normalized*1.87f;
         coin.gameObject.SetActive(true);
@@ -49,9 +56,13 @@ public partial class Yamate
             float left=showUntil-clock;
             if(left<=0)memory.gameObject.SetActive(false);
             else{
+                if(wishUntil>clock){
+                    int index=left>2?(int)(clock*9)%wishes.Length:wish;
+                    if(index!=shownSlip){shownSlip=index;DisplayAtSpout("wish"+index);}
+                }
                 var t=memory.transform;
                 t.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(t.position-lens.position,Vector3.up));
-                memory.sharedMaterial.SetFloat("_Opacity",SmoothStep(0,1,Min(left,8-left)*3.6f));
+                memory.sharedMaterial.SetFloat("_Opacity",SmoothStep(0,1,Min(left,(wishUntil>clock?4:8)-left)*3.6f));
             }
         }
         if(!coin.gameObject.activeSelf)return;
@@ -69,6 +80,8 @@ public partial class Yamate
         coin.gameObject.SetActive(false);
         lastRipple=clock;ripple=coinLanding;
         Note("在樱花喷泉边投下硬币，许了个愿。");
-        wish=Random.Range(0,wishes.Length);wishUntil=clock+4;
+        wish=Random.Range(0,wishes.Length);wishUntil=showUntil=clock+4;
+        shownSlip=(int)(clock*9)%wishes.Length;
+        DisplayAtSpout("wish"+shownSlip);memory.sharedMaterial.SetFloat("_Opacity",0);
     }
 }

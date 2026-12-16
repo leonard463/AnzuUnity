@@ -47,7 +47,14 @@ class LocalTextures : AssetPostprocessor
             t.filterMode=FilterMode.Trilinear;
             t.wrapModeV=TextureWrapMode.Clamp;
         }
-        if(name.StartsWith("coast"))t.textureCompression=TextureImporterCompression.CompressedHQ;
+        if(name.EndsWith("-mask")||name.EndsWith("-height")){
+            t.sRGBTexture=false;t.alphaIsTransparency=false;
+            t.alphaSource=TextureImporterAlphaSource.FromInput;
+        }
+        if(assetPath.EndsWith(".jpg")||name.EndsWith("-mask")||name.Contains("jacaranda")||name=="shrub_04"){
+            t.textureCompression=TextureImporterCompression.CompressedHQ;
+            t.streamingMipmaps=true;t.mipmapEnabled=true;
+        }
         if (name is "BayDay" or "BayNight")
         {
             t.maxTextureSize = 8192;

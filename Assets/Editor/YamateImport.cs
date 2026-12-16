@@ -60,6 +60,7 @@ public static partial class YamateImport
                 boneIndex0=(int)v[i+11],boneIndex1=(int)v[i+12],boneIndex2=(int)v[i+13],boneIndex3=(int)v[i+14],
                 weight0=v[i+15],weight1=v[i+16],weight2=v[i+17],weight3=v[i+18]};
         }
+        if(part.file=="m7")for(int j=0;j<xyz.Length;j++)xyz[j].x=Mathf.Max(-49f,xyz[j].x);
         if(part.zone=="Cape"){
             if(part.kind=="art3")return Rushes(label,xyz);
             if(part.file=="m74")return Offshore(label,xyz);
@@ -162,6 +163,7 @@ public static partial class YamateImport
             Texture2D Map(string suffix)=>AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Local/"+scan+suffix+".jpg");
             m.SetTexture("_BaseColorMap",Map(""));
             m.SetTexture("_NormalMap",Map("-normal"));
+            FinishScan(m,scan);
             m.SetFloat("_NormalScale",grass?.83f:.65f);
             m.SetTextureScale("_BaseColorMap",Vector2.one*(grass?.33f:bark?.84f:wood?.66f:.71f));
             if(grass)color=Tint(k is "465b36" or "325e39"?"7dc48d":"aeff9f");
@@ -215,6 +217,7 @@ public static partial class YamateImport
             if(!string.IsNullOrEmpty(tex))m.SetTexture("_EmissiveColorMap",Texture(tex));
             if(p.vc)m.SetColor("_EmissiveColor",Color.black);
         }
+        m.enableInstancing=!actor;
         HDMaterial.ValidateMaterial(m);
         if(p.vc)m.shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/Local/AnzuLit.shader");
         AssetDatabase.CreateAsset(m,Out+label+".mat");
@@ -322,6 +325,7 @@ public static partial class YamateImport
         BakeTide(areas["Cape"].transform);
         Verges(areas["Cape"].transform);
         Gallery(areas["Cape"].transform);
+        var pig=District(areas);
         Garden(areas);
         DeckGarden(areas["Park"].transform);
         areas["Door"].transform.SetParent(areas["Cape"].transform);
@@ -334,6 +338,7 @@ public static partial class YamateImport
         motor.transform.position=rig.transform.position=new Vector3(-8.16f,-.84f,2.04f);
         rig.transform.rotation=Quaternion.Euler(0,-91.85f,0);
         var camera=Child("Yamate Camera").AddComponent<Camera>();
+        camera.usePhysicalProperties=true;camera.sensorSize=new Vector2(36,20.25f);camera.aperture=5.6f;camera.iso=100;camera.shutterSpeed=1/320f;
         camera.tag="MainCamera";camera.fieldOfView=42;camera.nearClipPlane=.035f;camera.farClipPlane=3900;
         camera.transform.position=new Vector3(-4.76f,.095f,2.15f);camera.transform.rotation=Quaternion.Euler(-2,-91.85f,0);
         camera.gameObject.AddComponent<AudioListener>();
@@ -343,7 +348,7 @@ public static partial class YamateImport
         var game=motor.gameObject.AddComponent<Yamate>();
         game.cameraRig=camera;game.actor=rig;game.park=areas["Park"];game.cape=areas["Cape"];
         game.door=areas["Door"].transform;game.book=areas["Book"];game.plush=areas["Toy"];
-        game.bird=areas["Bird"];
+        game.bird=areas["Bird"];game.pig=pig;
         game.lampPositions=src.lights;game.friend=src.friend;game.pictures=src.pictures;game.wishes=src.wishes;
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};

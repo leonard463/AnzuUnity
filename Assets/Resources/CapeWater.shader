@@ -1,6 +1,8 @@
 Shader "Yamate/Pacific"
 {
     Properties {
+        _Native("HDRP ocean",Float)=0
+        _Sun("Direction",Vector)=(7,8,-4,0)
         _Dark("Night", Float)=0
         _Shore("Distance to coast",2D)="white" {}
     }
@@ -10,7 +12,7 @@ Shader "Yamate/Pacific"
         Pass
         {
             Tags { "LightMode"="ForwardOnly" }
-            Cull Off ZWrite On Blend SrcAlpha OneMinusSrcAlpha
+            Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex Vert
@@ -20,7 +22,8 @@ Shader "Yamate/Pacific"
             TEXTURE2D(_Shore);
             SAMPLER(sampler_Shore);
             CBUFFER_START(UnityPerMaterial)
-                float _Dark;
+                float _Dark,_Native;
+                float4 _Sun;
             CBUFFER_END
             struct Varyings {float4 position:SV_POSITION;float3 sea:TEXCOORD0;};
             Varyings Vert(float3 p:POSITION){
@@ -51,6 +54,7 @@ Shader "Yamate/Pacific"
                 float margin=max(abs(atlas.x-.5),abs(atlas.y-.5));
                 float shore=SAMPLE_TEXTURE2D(_Shore,sampler_Shore,atlas).r*28.33;
                 shore+=smoothstep(.438,.494,margin)*30;
+                if(_Native>.5)clip(12-shore);
                 float2 wind=float2(.86,.49);
                 float t=_Time.y;
                 float slow=Noise(.087*x+float2(.071,-.043)*t);
@@ -96,8 +100,12 @@ Shader "Yamate/Pacific"
                 foam+=.32*smoothstep(.65,.84,film)*exp(-shore*.21);
                 float whiteCaps=smoothstep(.171,.243,crest+.048*(grain-.5))*saturate((chop+lace-.64)*1.2);
                 foam=saturate(foam+whiteCaps*.36);
+                if(_Native>.5){
+                    float spray=foam*smoothstep(.12,.5,film)*(.48+.4*slow);
+                    return float4(float3(.73,.872,.913)*lerp(10800,522,_Dark)*GetCurrentExposureMultiplier(),spray);
+                }
                 float3 cloud=lerp(float3(.2,.356,.505),float3(.098,.237,.43),saturate(R.y*2.6));
-                float spec=saturate(dot(R,normalize(float3(7,8,-4))));
+                float spec=saturate(dot(R,normalize(_Sun.xyz)));
                 float gleam=pow(spec,710)*4.3+pow(spec,82)*.23;
                 float3 c=lerp(water,cloud,f)+gleam;
                 c=lerp(c,float3(.68,.88,.967)*(.62+.49*lace),foam);

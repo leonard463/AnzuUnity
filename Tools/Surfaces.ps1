@@ -9,12 +9,13 @@ function Get-ScanFile($file, $path){
     if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.md5){throw "Checksum mismatch for $path"}
     Write-Output $path
 }
-foreach ($id in 'coastal_cliff_01','coastal_cliff_02','coast_rocks_05','seaside_rock','gravel_concrete_03','japanese_cedar_planks','white_plaster_02','leafy_grass','tree_bark_03','red_brick','wood_table_001','shrub_04','jacaranda_tree') {
+New-Item -ItemType Directory -Force -Path 'Assets/Resources/Local' | Out-Null
+foreach ($id in 'asphalt_02','coast_sand_01','brown_mud_leaves_01','concrete_wall_005','rusty_metal','forest_floor','coastal_cliff_01','coastal_cliff_02','coast_rocks_05','seaside_rock','gravel_concrete_03','japanese_cedar_planks','white_plaster_02','leafy_grass','tree_bark_03','red_brick','wood_table_001','shrub_04','jacaranda_tree') {
     if (!(Test-Path "Local/$id.json")) {
         curl.exe -fsSL --retry 2 -A 'AnzuYamate/0.1 (personal Unity game development)' --max-time 20 -o "Local/$id.json" "https://api.polyhaven.com/files/$id"
     }
     $d=Get-Content "Local/$id.json" -Raw|ConvertFrom-Json
-    if ($id -like 'coast*'){
+    if ($id -in 'coastal_cliff_01','coastal_cliff_02','coast_rocks_05'){
         $model=$d.gltf.'2k'.gltf
         Get-ScanFile $model "$raw/$id.gltf"
         foreach ($item in $model.include.PSObject.Properties){
@@ -34,6 +35,10 @@ foreach ($id in 'coastal_cliff_01','coastal_cliff_02','coast_rocks_05','seaside_
     } else {
         Get-ScanFile $d.Diffuse.'2k'.jpg "$raw/$id.jpg"
         Get-ScanFile $d.nor_gl.'2k'.jpg "$raw/$id-normal.jpg"
+        if($d.arm.'2k'.jpg.url -and $d.Displacement.'2k'.jpg.url){
+            Get-ScanFile $d.arm.'2k'.jpg "$raw/$id-arm.jpg"
+            Get-ScanFile $d.Displacement.'2k'.jpg "$raw/$id-height.jpg"
+        }
     }
 }
 $stars="$raw/starmap_2020_8k_gal.exr"

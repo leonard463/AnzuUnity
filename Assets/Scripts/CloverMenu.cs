@@ -99,12 +99,12 @@ public partial class Yamate
         string[] left={
             "Esc 打开菜单，Tab 切换到散步页","方向键 / "+K(KeyCode.W)+K(KeyCode.A)+K(KeyCode.S)+K(KeyCode.D)+"   移动，滚轮拉近",
             K(KeyCode.LeftShift)+"   奔跑，"+K(KeyCode.Space)+"   跳跃 / 二段跳",K(KeyCode.C)+"   下蹲 / 滑铲，蹲跳可连跳",
-            K(KeyCode.U)+"   互动、读书、祈祷、传送",K(KeyCode.B)+" / "+K(KeyCode.Y)+"   坐下 / 躺下，移动起身",
+            K(KeyCode.U)+"   互动、传送、宅内入座和泡澡",K(KeyCode.B)+" / "+K(KeyCode.Y)+"   坐下 / 躺下，移动起身",
             K(KeyCode.T)+" / "+K(KeyCode.G)+"   换装 / 鞋子",K(KeyCode.Q)+"   表情列表，移动恢复自然",
-            K(KeyCode.F3)+" / "+K(KeyCode.P)+"   开合跳 / 俯卧撑",K(KeyCode.N)+" / "+K(KeyCode.Z)+"   许愿 / 查看海报",
+            K(KeyCode.F3)+" / "+K(KeyCode.P)+"   开合跳 / 俯卧撑",K(KeyCode.N)+"   户外骑猪或下地，池边投币",
             K(KeyCode.K)+" / "+K(KeyCode.V)+"   花雨 / 海鸥",K(KeyCode.R)+" / "+K(KeyCode.J)+"   复位 / 望远镜"};
         string[] right={
-            "按住右键取帽，松开抛出","按住右键时也可以单击左键","抛向路灯或灯塔可切换昼夜","抛向喷泉可看纪念图",
+            "按住右键取帽，松开抛出",K(KeyCode.Z)+"  海报，骑猪按 "+K(KeyCode.LeftShift)+" 冲刺，空格刹车","抛向路灯或灯塔可切换昼夜","抛向喷泉可看纪念图",
             K(KeyCode.F2)+"   摄影，"+K(KeyCode.Return)+"   保存照片",K(KeyCode.E)+"   切换看镜头，滚轮变焦",
             K(KeyCode.Space)+" / "+K(KeyCode.C)+"   升降，"+K(KeyCode.R)+"  恢复机位",
             K(KeyCode.L)+" / "+K(KeyCode.X)+"   对准人物 / 九宫格","拍教堂外景、祭坛和树，解锁绘本",
@@ -117,7 +117,7 @@ public partial class Yamate
     void Atlas(){
         var area=Bar(window,38,99,626,366,new Color(.89f,.917f,.826f));
         Vector2 At(Vector3 v)=>coast?new Vector2(34+(v.z-18)*3.76f,153-v.x*6):
-            new Vector2(125+(-v.z+4.4f)*5.65f,178+(v.x+16.8f)*8.3f);
+            new Vector2(54+(17-v.z)*4.83f,43-v.x*1.533f);
         void Pin(Vector3 p,string name,bool current=false){
             Vector2 a=At(p);
             var mark=Bar(area,a.x-5,a.y-5,10,10,current?new Color(.81f,.23f,.19f):new Color(.35f,.55f,.2f));
@@ -128,7 +128,11 @@ public partial class Yamate
             Bar(area,42,152,502,2,Gold);
             Pin(Return,"回程门");Pin(new Vector3(0,0,30),"心形框");Pin(Tower,"爪木埼灯台");
         }else{
-            Bar(area,125,177,383,2,Gold);Bar(area,124,178,2,132,Gold);
+            Bar(area,83,69,372,2,Gold);Bar(area,82,69,2,182,Gold);
+            Bar(area,83,249,256,2,Gold);Bar(area,338,249,2,50,Gold);
+            Bar(area,34,134,146,2,Gold);Pin(new(-59.4f,0,11),"公园前路口");
+            Pin(Residential(-109,0,11),"石川町邮局");Pin(Residential(-128,0,-42),"鹰仓家");
+            Label(area,"沿坡回公园",94,185,129,27,15,Ink);
             Pin(Pool,"樱花喷泉");Pin(Tree,"绘本树");Pin(Gate,"传送门");
             Pin(new Vector3(-1,0,4.4f),"展望台");Pin(new Vector3(-16.8f,0,-66),"山手教堂");
         }
@@ -148,6 +152,12 @@ public partial class Yamate
             Track("菜单音效",427,uiSound.volume,v=>{uiSound.volume=v;PlayerPrefs.SetFloat("menu",v);});
             return;
         }
+        Link(window,"画质  "+qualities[quality],206,143,214,()=>{
+            quality=(quality+1)%3;PlayerPrefs.SetInt("environmentTier",quality);Sky(night);Panels(Config);
+        });
+        Link(window,"天气  "+seasons[night?3:daylight],856,143,196,()=>{
+            int next=night?0:daylight+1;daylight=next%3;Sky(next==3);Panels(Config);
+        });
         for(int i=0;i<12&&i+page*12<keys.Length;i++){
             int k=i+page*12,x=223+i/6*456,y=237+i%6*49;
             Label(window,actions[k],x,y,160,36,17,Ink);

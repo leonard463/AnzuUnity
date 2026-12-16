@@ -15,7 +15,8 @@ public partial class Yamate
         int n=0;
         for(int j=0;j<=rows;j++){
             float elevation=Lerp(-.45f,.19f,(float)j/rows);
-            float distance=Min(906,39/Max(.037f,-Tan(elevation)));
+            // Keep the photographed waterfront beyond the breakwater but above the HDRP water plane.
+            float distance=Clamp(9.2f/Max(.01f,-Tan(elevation)),179,906);
             for(int i=0;i<=cols;i++){
                 float a=Lerp(-.68f,3.21f,(float)i/cols);
                 int k=j*(cols+1)+i;

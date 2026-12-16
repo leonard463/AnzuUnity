@@ -12,12 +12,18 @@ if ($Task -eq 'Open'){
 if ($Task -eq 'Import'){
     & "$PSScriptRoot/Surfaces.ps1"
     if (!(Test-Path 'Tools/node_modules/@napi-rs/canvas-win32-x64-msvc') -or !(Test-Path 'Tools/node_modules/meshoptimizer')){npm install --prefix Tools --no-audit --no-fund}
+    & "$PSScriptRoot/Parking.ps1"
     node Tools/clover.cjs
     if($LASTEXITCODE){throw 'Clover UI import failed'}
     node Tools/extract.cjs content motion
     if($LASTEXITCODE){throw 'Scene extraction failed'}
     node Tools/prepare.cjs
     if($LASTEXITCODE){throw 'Surface conversion failed'}
+    node Tools/surfaces.cjs
+    if($LASTEXITCODE){throw 'HDRP mask preparation failed'}
+    $blender=if($env:BLENDER_EXE){$env:BLENDER_EXE}else{$paths.blender}
+    $model=Start-Process -FilePath $blender -WindowStyle Hidden -Wait -PassThru -WorkingDirectory $project -ArgumentList '--background','--factory-startup','-noaudio','--python-exit-code','1','-P','Tools/yamate_kit.py'
+    if($model.ExitCode){throw 'Street kit export failed'}
     node Tools/rocks.cjs
     if($LASTEXITCODE){throw 'Shore scan conversion failed'}
     node Tools/plants.cjs

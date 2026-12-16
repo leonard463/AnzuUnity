@@ -31,6 +31,8 @@ public partial class Yamate : MonoBehaviour
         heartDoll=Instantiate(plush,cape.transform);
         InitUI();LightScene();SetupFountain();Home(false);
         checking=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-anzu-check")>=0;
+        string tour=System.Array.Find(System.Environment.GetCommandLineArgs(),a=>a.StartsWith("-anzu-view="));
+        if(tour!=null){checking=true;StartCoroutine(Survey(tour.Substring(11)));return;}
         OpenJournal();
         if(!Application.isBatchMode||checking)Panels(Title);
         if(checking)StartCoroutine(CheckPlayer());
@@ -46,10 +48,10 @@ public partial class Yamate : MonoBehaviour
     public void Home(bool toCape,bool fromPortal=false)
     {
         if(!fromPortal&&iris.activeSelf)EndGate();
-        EndChange();
+        ReleasePig();EndChange();
         coast=toCape;park.SetActive(!coast);cape.SetActive(coast);
         photo=scope=false;CancelBeret(true);pose=-1;mood=0;slide=flip=vy=wet=0;jumps=0;speed=Vector3.zero;
-        activity="";wishUntil=showUntil=toastEnd=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);
+        PushIn();rising=false;phase=0;afterRest="";activity="";wishUntil=showUntil=toastEnd=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);
         memory.gameObject.SetActive(false);coin.gameObject.SetActive(false);
         heartDoll.SetActive(false);gaze=Quaternion.identity;
         actor.gameObject.SetActive(true);
@@ -62,7 +64,7 @@ public partial class Yamate : MonoBehaviour
     }
     void Pose(int i){
         if(frozen)return;
-        if(activity=="ladder")return;
+        if(Riding||activity=="ladder")return;
         if(activity!=""&&!Seated)Leave();
         pose=i;
         if(i==0){Voice("wave");Note("向镜头挥手。","wave");}
@@ -132,7 +134,7 @@ public partial class Yamate : MonoBehaviour
             AimHead(dt);
             return;
         }
-        string action=activity;
+        string action=activity is "bath" or "wc"?"sit":activity;
         if(action=="ladder"&&overRim>.3f)action="idle";
         if(action=="sit")action=hug&&actionTime<4.78f?"hug":playingToy?"plush":"sit";
         if(pose>=0&&activity=="")action="pose"+pose;
@@ -142,7 +144,11 @@ public partial class Yamate : MonoBehaviour
                 photo||speed.sqrMagnitude<.02f?crouch?"crouch":mood==0?"idle":"mood"+mood:
                 crouch?"crawl":speed.magnitude>3?"run":"walk";
         }
+        if(Riding)action="sit";
         actor.Sample(action,mood,dt,flip>0?360*Mathf.SmoothStep(0,1,flip/.69f):0,wet);
+        if(Seated)RestMotion();
+        if(OnGround&&rising)actor.StandFromGround(1-phase/.92f);
+        if(Riding)RidePose();
         UpdateBeret(dt);
         if(clock-coinAt<.89f)actor.TossCoin(clock-coinAt);
         if(activity=="ladder"&&overRim>0)actor.ClimbOut(overRim);
@@ -175,9 +181,13 @@ public partial class Yamate : MonoBehaviour
             range=Mathf.Clamp(range-Input.mouseScrollDelta.y*.37f,.82f,15);
             if(Down(KeyCode.R))Home(coast);
             ContextKeys();
-            if(!scope)Step(wish,run,Held(KeyCode.C),Down(KeyCode.Space),Down(KeyCode.C),dt);
+            if(Riding){
+                var drive=Quaternion.Euler(0,-yaw,0)*wish;
+                Trot(Mathf.Abs(drive.x)<.1f?0:Mathf.Sign(drive.x),Mathf.Abs(drive.z)<.1f?0:Mathf.Sign(drive.z),
+                    run,Held(KeyCode.Space),dt);
+            }else if(!scope)Step(wish,run,Held(KeyCode.C),Down(KeyCode.Space),Down(KeyCode.C),dt);
             Orbit();
-            if(!scope)BeretInput(Input.GetMouseButton(1),Input.GetMouseButtonDown(0));
+            if(!scope&&!Riding)BeretInput(Input.GetMouseButton(1),Input.GetMouseButtonDown(0));
         }
         AnimatePlayer(dt);
         Effects(dt);Breeze(clock);RefreshHud(dt);

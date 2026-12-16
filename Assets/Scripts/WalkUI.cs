@@ -15,7 +15,7 @@ public partial class Yamate
     readonly KeyCode[] keys={KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.Space,KeyCode.LeftShift,KeyCode.C,
         KeyCode.U,KeyCode.B,KeyCode.Y,KeyCode.T,KeyCode.G,KeyCode.F2,KeyCode.Return,KeyCode.Q,KeyCode.E,
         KeyCode.F3,KeyCode.P,KeyCode.R,KeyCode.J,KeyCode.N,KeyCode.K,KeyCode.V,KeyCode.Z,KeyCode.L,KeyCode.X,KeyCode.M,KeyCode.H,KeyCode.I,KeyCode.O,KeyCode.F};
-    readonly string[] actions={"前进","后退","左移","右移","跳跃 / 升高","跑步","滑铲 / 蹲下","互动","坐下","躺下","换装","鞋子","摄影","拍照","表情列表","摄影看镜头","开合跳","俯卧撑","复位","望远镜","投币","花雨","海鸥","海报","对准角色","网格","地图","隐藏","说明","设置","全屏"};
+    readonly string[] actions={"前进","后退","左移","右移","跳跃 / 升高","跑步","滑铲 / 蹲下","互动","坐下","躺下","换装","鞋子","摄影","拍照","表情列表","摄影看镜头","开合跳","俯卧撑","复位","望远镜","骑猪 / 投币","花雨","海鸥","海报","对准角色","网格","地图","隐藏","说明","设置","全屏"};
     KeyCode[] actual;
     KeyCode Key(KeyCode key)=>actual[Array.IndexOf(keys,key)];
     bool Held(KeyCode key)=>Input.GetKey(Key(key));
@@ -176,13 +176,12 @@ public partial class Yamate
         if(!showHud)return;
         reticle.gameObject.SetActive(!hidden&&ready);
         guide.gameObject.SetActive(!hidden&&photo&&grid);
-        bool fortune=wishUntil>clock;
-        string image=poster?"poster":fortune?"wish"+(wishUntil-clock>2?(int)(clock*9)%wishes.Length:wish):null;
+        string image=poster?"poster":null;
         media.gameObject.SetActive(image!=null);
         if(image!=null){
             if(picture!=image){picture=image;media.texture=Resources.Load<Texture2D>("Local/"+image);}
             var size=new Vector2(media.texture.width,media.texture.height);
-            float scale=poster?(posterZoom?2:1)*Mathf.Min(1180/size.x,680/size.y):Mathf.Min(398/size.x,305/size.y);
+            float scale=(posterZoom?2:1)*Mathf.Min(1180/size.x,680/size.y);
             media.rectTransform.sizeDelta=size*scale;
             media.rectTransform.anchoredPosition=new Vector2(-size.x,size.y)*scale*.5f;
         }
@@ -192,7 +191,7 @@ public partial class Yamate
         bubble.alpha=Mathf.MoveTowards(bubble.alpha,text==""?0:1,dt*6);
     }
     string Hint(){
-        if(photo||scope||activity!="")return "";
+        if(photo||scope||activity!=""||Riding)return "";
         string KeyHint(KeyCode key,string action)=>Key(key)+"   「"+action+"」";
         if(Gap(coast?Return:Gate)<3.12f)return KeyHint(KeyCode.U,coast?"返回山手":"前往海岬");
         if(coast){
@@ -200,9 +199,10 @@ public partial class Yamate
             if(Gap(Tower)<4.8f&&pos.z<159&&pos.y<10&&!opened)return KeyHint(KeyCode.U,"打开塔门");
             if(Gap(Tower)<2.9f&&pos.z>159)return KeyHint(KeyCode.U,pos.y<15?"登上灯塔":"下梯子");
         }else{
+            string home=HomeSeat(false);if(home!="")return KeyHint(KeyCode.U,home);
             if(Gap(friend)<2.25f)return KeyHint(KeyCode.Z,"查看海报");
             if(Mathf.Abs(pos.x+16.8f)<4.6f&&pos.z< -70.83f&&pos.z> -81)return KeyHint(KeyCode.U,"合掌祈祷");
-            if(Mathf.Abs(Gap(Pool)-3.6f)<1.2f)return KeyHint(KeyCode.N,"向喷泉许愿");
+            if(AtPool)return KeyHint(KeyCode.N,"向喷泉许愿");
             if(Gap(Tree)<4.7f&&album==7)return KeyHint(KeyCode.U,"翻开绘本");
         }
         if(TryRest(false,false,true))return KeyHint(KeyCode.B,"坐下");
