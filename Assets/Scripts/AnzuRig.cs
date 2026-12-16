@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-public class AnzuRig : MonoBehaviour
+public partial class AnzuRig : MonoBehaviour
 {
     public Transform[] joints;
-    public Transform groove, pivot, head;
+    public Transform groove, pivot, head, beret;
     public SkinnedMeshRenderer face;
     public SkinnedMeshRenderer[] pieces;
     public int[] tags, outfits;
@@ -44,6 +44,7 @@ public class AnzuRig : MonoBehaviour
     void Awake()
     {
         SoftenMouth();
+        SetupMotion();
         string path=Path.Combine(Application.streamingAssetsPath,"Motion");
         foreach(var clip in JsonUtility.FromJson<Library>(File.ReadAllText(Path.Combine(path,"clips.json"))).clips){
             byte[] b=File.ReadAllBytes(Path.Combine(path,clip.file+".bin"));
@@ -63,6 +64,7 @@ public class AnzuRig : MonoBehaviour
     }
     public void Sample(string action, int mood, float dt, float roll, float wet, bool snap=false)
     {
+        RestorePose(snap);
         if (state!=action){state=action;age=0;}
         age+=dt;
         Clip c=clips[action];

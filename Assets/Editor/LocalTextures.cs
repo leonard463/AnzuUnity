@@ -23,6 +23,12 @@ class LocalTextures : AssetPostprocessor
             t.alphaIsTransparency = true;
             t.mipMapsPreserveCoverage = true;
         }
+        if (name is "BayDay" or "BayNight")
+        {
+            t.maxTextureSize = 8192;
+            t.textureCompression = TextureImporterCompression.CompressedHQ;
+            t.wrapMode = TextureWrapMode.Clamp;
+        }
         t.anisoLevel = 6;
     }
 }

@@ -53,7 +53,7 @@ public partial class Yamate
         gulls=Enumerable.Range(0,9).Select(_=>Instantiate(bird).transform).ToArray();
         drops=Stream("Cascade",park.transform,4400,new Color(.72f,.91f,1),out dropsV);
         petals=Stream("Somei Yoshino",park.transform,1450,new Color(1,.48f,.64f),out petalV);
-        Sky(false);
+        BuildBay();
     }
     public void Sky(bool dark)
     {
@@ -61,7 +61,8 @@ public partial class Yamate
         exposure.fixedExposure.Override(dark?11.7f:13.2f);
         sun.intensity=dark?5700:54500;
         sun.color=dark?new Color(.38f,.57f,1):new Color(1,.944f,.87f);
-        sky.hdriSky.Override(Resources.Load<Cubemap>("Local/"+(coast?"Cape":"Harbor")+(dark?"Night":"Day")));
+        sky.hdriSky.Override(Resources.Load<Cubemap>(dark?"Local/CapeNight":"Local/CapeDay"));
+        if(!coast)SetBay(dark);
         sky.multiplier.Override(dark?8100:14900);
         park.transform.Find("Night").gameObject.SetActive(dark);
         beacon.enabled=dark;
@@ -102,6 +103,7 @@ public partial class Yamate
             g.rotation=Quaternion.LookRotation(dir)*Quaternion.Euler(0,0,15*Sin(2*s+i));
         }
         if(coast)return;
+        HarborWind(time);
         for(int i=0;i<dropsV.Length/4;i++){
             bool high=i<1500;
             float u=Repeat(Sin(i*71.369f)*437.3f+time*(high?1.98f:1.65f),1);

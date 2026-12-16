@@ -14,25 +14,33 @@ public partial class Yamate
     };
     Vector3 entry,entryAngles;
     float oldYaw,oldPitch;
+    void RotateView(float horizontal,float vertical){
+        yaw=Mathf.DeltaAngle(0,yaw+horizontal);
+        pitch=Mathf.DeltaAngle(0,pitch+vertical);
+    }
     void Orbit()
     {
         if(photo||scope)return;
         float h=slide>0||activity is "grass" or "push"||pose==7?.51f:Seated?.98f:.88f;
         Vector3 target=actor.transform.position+Vector3.up*h;
-        if(aim)target+=Quaternion.Euler(0,yaw,0)*new Vector3(.42f,.38f,0);
-        var dir=Quaternion.Euler(pitch,yaw,0)*Vector3.back;
-        float d=aim?2.18f:range;
+        target+=Quaternion.Euler(0,yaw,0)*new Vector3(.53f,.38f,0)*reach;
+        var rotation=Quaternion.Euler(pitch,yaw,0);
+        var dir=rotation*Vector3.back;
+        float d=Mathf.Lerp(range,2.47f,reach);
+        // Slide off the character's centreline when looking straight up.
+        float sky=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.93f,-dir.y));
+        target+=rotation*Vector3.right*(sky*.94f);
         if(Physics.SphereCast(target,.084f,dir,out var hit,d,1))d=Mathf.Max(.22f,hit.distance-.05f);
         Vector3 eye=target+d*dir;
         eye.y=Mathf.Max(eye.y,actor.transform.position.y+(Seated?.84f:.44f));
-        lens.position=eye;lens.LookAt(target);cameraRig.fieldOfView=42;
+        lens.SetPositionAndRotation(eye,rotation);cameraRig.fieldOfView=42;
     }
     void TogglePhoto(){
         if(scope)EndLens();
         if(photo){EndLens();return;}
-        photo=true;station=-1;entry=lens.position;entryAngles=lens.eulerAngles;
-        oldPitch=pitch;oldYaw=yaw;zoom=42;aim=false;pop.SetActive(false);Voice("photo");
-        Reframe(entry,entryAngles);
+        photo=true;station=-1;entry=lens.position;
+        oldPitch=pitch;oldYaw=yaw;zoom=42;CancelBeret(false);Voice("photo");
+        entryAngles=new Vector3(pitch,yaw,0);
     }
     void EndLens(){
         photo=scope=false;station=-1;pitch=oldPitch;yaw=oldYaw;
@@ -77,7 +85,7 @@ public partial class Yamate
     void Shutter(){
         string path=Path.Combine(Application.persistentDataPath,"Photos");Directory.CreateDirectory(path);
         var filename=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png";
-        savePicture=true;ScreenCapture.CaptureScreenshot(Path.Combine(path,filename));
+        savePicture=true;hud.gameObject.SetActive(false);ScreenCapture.CaptureScreenshot(Path.Combine(path,filename));
         if(station>=0&&station<3){
             var s=stations[station];
             Vector3 at=cameraRig.WorldToViewportPoint(s.at);
@@ -86,7 +94,7 @@ public partial class Yamate
             }
         }
         Invoke(nameof(ShowHud),.08f);
-        Say(album==7?"纪念照已集齐 · 树下可读绘本":"照片已保存  "+filename);
+        Say(album==7?"纪念照已集齐 · 树下可读绘本":"照片已保存");
     }
-    void ShowHud()=>savePicture=false;
+    void ShowHud(){savePicture=false;hud.gameObject.SetActive(true);}
 }

@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
 using UnityEngine.SceneManagement;
 
-public static class YamateImport
+public static partial class YamateImport
 {
     const string Raw="Local/raw/", Out="Assets/Generated/", ScenePath=Out+"Yamate.unity";
 #pragma warning disable 0649
@@ -45,6 +45,15 @@ public static class YamateImport
             xyz[j]=new Vector3(v[i],v[i+1],v[i+2]);
             normals[j]=new Vector3(v[i+3],v[i+4],v[i+5]);
             uv[j]=new Vector2(v[i+6],v[i+7]);
+            if(part.tag==1&&part.mode==0&&xyz[j].y<.8f){
+                // Keep the restored upper legs inside the opaque stockings.
+                Vector3 axis=new Vector3(Mathf.Sign(xyz[j].x)*.065f,xyz[j].y,-.016f);
+                xyz[j]=Vector3.Lerp(xyz[j],axis,.17f*Mathf.InverseLerp(.8f,.74f,xyz[j].y));
+            }
+            if(part.tag==8&&xyz[j].y>.87f&&Mathf.Abs(xyz[j].x)>.32f){
+                float shorten=.043f*Mathf.InverseLerp(.32f,.45f,Mathf.Abs(xyz[j].x));
+                xyz[j]+=new Vector3(-Mathf.Sign(xyz[j].x),.78f,0)*shorten;
+            }
             colors[j]=new Color(v[i+8],v[i+9],v[i+10]);
             if(skin) weights[j]=new BoneWeight {
                 boneIndex0=(int)v[i+11],boneIndex1=(int)v[i+12],boneIndex2=(int)v[i+13],boneIndex3=(int)v[i+14],
@@ -96,7 +105,7 @@ public static class YamateImport
         string k=p.kind,tex=p.tex;
         bool water=k is "pool" or "sea";
         bool bark=k is "554137" or "795840";
-        bool masonry=k is "d9d3bf" or "eee8d9" or "777777" or "f0ede2" or "cac9be" or "f7e8d4" or "a09a87" or "deck1" or "deck0" or "deck6" or "dcc59d" or "91b654" or "58723b" or "465b36" or "b3a995" or "74875a" or "ab8069" or "44756a" or "eff5f9";
+        bool masonry=k is "d9d3bf" or "eee8d9" or "777777" or "deck1" or "dcc59d" or "91b654" or "58723b" or "465b36" or "b3a995" or "74875a" or "ab8069" or "44756a" or "eff5f9";
         var color=actor?Color.white:Tint(p.hex);
         if(k=="plaza")tex="StoneRings";
         if(k=="pool")color=Tint("4a9ba0");
@@ -118,19 +127,25 @@ public static class YamateImport
         bool white=k is "cac9be" or "f0ede2" or "f7e8d4" or "a09a87" or "b29680" or "dfd4c7" or "e4d9c1" or "cab6ae";
         bool grass=k is "91b654" or "58723b" or "74875a" or "465b36" or "325e39";
         bool wood=k is "986243" or "704230" or "cd9058" or "bb826a" or "663522" or "deck4" or "c1aa89";
-        string scan=white?"white_plaster_02":grass?"leafy_grass":bark?"tree_bark_03":wood?"wood_table_001":k=="b35f44"?"red_brick":"";
+        bool column=k=="deck6";
+        if(white||column){
+            float shade=k switch{"a09a87"=>.68f,"b29680" or "cab6ae"=>.87f,"cac9be"=>.94f,_=>1};
+            color=(column?Tint("f9f6ec"):Tint("fffdf8"))*shade;
+            color.a=1;
+            // Fine painted masonry. Edges and relief come from the bevels and mouldings.
+            m.SetColor("_EmissiveColor",new Color(1220,1210,1195)*shade);
+            p.gloss=column?.43f:.29f;
+            p.vc=false;
+        }
+        if(k=="deck0")p.gloss=.39f;
+        string scan=grass?"leafy_grass":bark?"tree_bark_03":wood?"wood_table_001":k=="b35f44"?"red_brick":"";
         if(scan!=""){
             tex="";
             Texture2D Map(string suffix)=>AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Local/"+scan+suffix+".jpg");
             m.SetTexture("_BaseColorMap",Map(""));
             m.SetTexture("_NormalMap",Map("-normal"));
-            m.SetFloat("_NormalScale",white?.24f:grass?.83f:.65f);
-            m.SetTextureScale("_BaseColorMap",Vector2.one*(grass?.33f:bark?.84f:wood?.66f:white?.45f:.71f));
-            if(white){
-                float shade=k switch {"a09a87" or "b29680"=>.81f, "cac9be"=>.95f, _=>1};
-                color=new Color(1.71f*shade,1.77f*shade,1.9f*shade);
-                m.SetColor("_EmissiveColor",new Color(880,910,990)*shade);
-            }
+            m.SetFloat("_NormalScale",grass?.83f:.65f);
+            m.SetTextureScale("_BaseColorMap",Vector2.one*(grass?.33f:bark?.84f:wood?.66f:.71f));
             if(grass)color=Tint(k is "465b36" or "325e39"?"7dc48d":"aeff9f");
             if(wood)color=new Color(2.15f,3.55f,4.51f);
             if(bark)color=Tint("958378");
@@ -138,7 +153,10 @@ public static class YamateImport
         }
         if(k is "art0" or "art1" or "art2" or "art4")p.cut=.32f;
         if(k=="art0")color=Tint("ffeae8");
-        if(p.zone is "Sapling" or "Fern")color=new Color(1.38f,1.52f,1.12f);
+        if(k is "art1" or "art2" or "art4")color=Tint("b9c09d");
+        if(k=="art3")color=Tint("a3ad7e");
+        if(p.tag==12)color=Tint("fff2e9");
+        if(p.zone is "Sapling" or "Fern")color=new Color(1.12f,1.17f,.97f);
         if(!string.IsNullOrEmpty(tex))m.SetTexture("_BaseColorMap",Texture(tex));
         m.SetColor("_BaseColor",color);
         m.SetFloat("_Smoothness",water?.91f:actor?.24f:Mathf.Clamp(p.gloss,.08f,.76f));
@@ -171,8 +189,8 @@ public static class YamateImport
         }
         avatar.joints=bones;
         var bind=bones.Select(b=>b.worldToLocalMatrix*body.localToWorldMatrix).ToArray();
-        avatar.pieces=new SkinnedMeshRenderer[src.parts.Length];
-        avatar.tags=src.parts.Select(p=>p.tag).ToArray();avatar.outfits=src.parts.Select(p=>p.mode).ToArray();
+        avatar.pieces=new SkinnedMeshRenderer[src.parts.Length+1];
+        avatar.tags=src.parts.Select(p=>p.tag).Append(28).ToArray();avatar.outfits=src.parts.Select(p=>p.mode).Append(0).ToArray();
         for(int i=0;i<src.parts.Length;i++){
             var p=src.parts[i];string label=$"Costume-{i:D2}-{p.tag}";
             var r=avatar.pieces[i]=Child(label,body).AddComponent<SkinnedMeshRenderer>();
@@ -181,7 +199,17 @@ public static class YamateImport
             r.sharedMesh=mesh;r.sharedMaterial=Surface(p,label);
             r.bones=bones;r.rootBone=bones[0];r.updateWhenOffscreen=true;
             if(p.tag==2)avatar.face=r;
+            if(p.tag==24){
+                var hat=Child("Beret");
+                var copy=new Mesh{name="Spare beret",vertices=mesh.vertices.Select(v=>v-mesh.bounds.center).ToArray(),
+                    normals=mesh.normals,uv=mesh.uv,tangents=mesh.tangents,triangles=mesh.triangles};
+                AssetDatabase.CreateAsset(copy,Out+"Beret.asset");
+                hat.AddComponent<MeshFilter>().sharedMesh=copy;
+                hat.AddComponent<MeshRenderer>().sharedMaterial=r.sharedMaterial;
+                hat.SetActive(false);avatar.beret=hat.transform;
+            }
         }
+        avatar.pieces[^1]=MakeLining(body,bones,bind);
         avatar.Dress();
         return avatar;
     }
@@ -225,7 +253,8 @@ public static class YamateImport
         const string motion="Assets/StreamingAssets/Motion/";
         Directory.CreateDirectory(motion);
         File.Copy(Raw+"clips.json",motion+"clips.json",true);
-        foreach(var f in Directory.GetFiles(Raw,"anim*"))File.Copy(f,motion+Path.GetFileName(f)+".bin",true);
+        foreach(var clip in JsonUtility.FromJson<AnzuRig.Library>(File.ReadAllText(Raw+"clips.json")).clips)
+            File.Copy(Raw+clip.file,motion+clip.file+".bin",true);
         AssetDatabase.Refresh();
         var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
         var src=JsonUtility.FromJson<World>(File.ReadAllText(Raw+"world.json"));
@@ -242,9 +271,10 @@ public static class YamateImport
             if(p.kind is "sea" or "pool" or "gate")r.shadowCastingMode=ShadowCastingMode.Off;
         }
         Garden(areas);
+        DeckGarden(areas["Park"].transform);
         areas["Door"].transform.SetParent(areas["Cape"].transform);
         areas["Door"].transform.position=new Vector3(-.719f,6.483f,157.798f);
-        foreach(string zone in new[]{"Cape","Bird","Book","Toy","Pop"})areas[zone].SetActive(false);
+        foreach(string zone in new[]{"Cape","Bird","Book","Toy"})areas[zone].SetActive(false);
         var rig=Actor(src);
         var motor=Child("Walk").AddComponent<CharacterController>();
         motor.radius=.205f;motor.height=1.47f;motor.center=Vector3.up*.735f;
@@ -261,7 +291,7 @@ public static class YamateImport
         var game=motor.gameObject.AddComponent<Yamate>();
         game.cameraRig=camera;game.actor=rig;game.park=areas["Park"];game.cape=areas["Cape"];
         game.door=areas["Door"].transform;game.book=areas["Book"];game.plush=areas["Toy"];
-        game.bird=areas["Bird"];game.pop=areas["Pop"];
+        game.bird=areas["Bird"];
         game.lampPositions=src.lights;game.friend=src.friend;game.pictures=src.pictures;game.wishes=src.wishes;
         EditorSceneManager.SaveScene(scene,ScenePath);
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(ScenePath,true)};

@@ -28,6 +28,7 @@ async function panorama(night,coast){
  }
  const city=pixels(await read(night?'portNight.jpg':'port.webp')),cloud=pixels(await read('sunlight.webp'));
  const img=ctx.createImageData(w,h);
+ let seed=14781;
  const clamp=x=>Math.min(1,Math.max(0,x)),mix=(a,b,t)=>a+(b-a)*clamp(t);
  for(let x=0;x<w;x++){
    const angle=(.75-x/w)*2*Math.PI,theta=Math.atan2(Math.sin(angle),Math.cos(angle));
@@ -37,11 +38,13 @@ async function panorama(night,coast){
      const e=(.5-y/h)*Math.PI,at=(x+y*w)*4;
      const v=horizon+(night?e*2.09:(e+.006)*1.08);
      const harbor=coast?0:clamp(Math.min((u-.005)*10,(.995-u)*10,(.13-e)*13,(e+.32)*6,night?Math.min(v,1-v)*7:1));
-     const star=night&&e>.08&&Math.sin(x*3152.9+y*738.2)>.999997?150:0;
+     seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+     const star=night&&e>.08&&seed/4294967296<.0012*Math.cos(e)?(82+seed%153)*clamp((1.57-e)*4):0;
      for(let k=0;k<3;k++){
        const sunlight=cloud((1.29+theta/6.283)%1,clamp(.59+Math.max(0,e)*.24),k);
        let skyTone=night?mix([54,71,112][k],[7,14,41][k],e*2)+star:
         mix([186,219,248][k],sunlight*[.73,.91,1.1][k],Math.min(.94,Math.max(0,e+.04)*4.4));
+       if(!night)skyTone=mix(skyTone,[71,119,179][k],clamp((e-.94)*1.59)**1.65);
        if(e<0)skyTone=mix(skyTone,(night?[8,17,33]:[84,119,138])[k],-e*4);
        img.data[at+k]=harbor?mix(skyTone,city(u,clamp(v),k),harbor):skyTone;
      }
@@ -50,6 +53,16 @@ async function panorama(night,coast){
  }
  ctx.putImageData(img,0,0);
  save((coast?'Cape':'Harbor')+(night?'Night':'Day'),sky);
+}
+async function skyline(){
+ const localPhoto=require('../Local/paths.json').bay;
+ if(fs.existsSync(localPhoto))fs.copyFileSync(localPhoto,out+'BayDay.jpg');
+ else {
+   const img=await read('port.webp');
+   const c=new CanvasElement(4096,1100);c.getContext('2d').drawImage(img,0,0);
+   fs.writeFileSync(out+'BayDay.jpg',c.toBuffer('image/jpeg',98));
+ }
+ fs.copyFileSync(raw+'portNight.jpg',out+'BayNight.jpg');
 }
 function pavement(){
  const n=4096,c=new CanvasElement(n,n),p=c.getContext('2d'),img=p.createImageData(n,n);
@@ -88,6 +101,8 @@ function vertexLit(){
  fs.writeFileSync(out+'AnzuLitData.hlsl',code);
 }
 async function main(){
+ await skyline();
+ if(process.argv.includes('bay'))return;
  if(!process.argv.includes('sky')){vertexLit();glass();await importImages();pavement();}
  for(const night of [false,true])for(const coast of [false,true])await panorama(night,coast);
  console.log('Prepared HDRP textures, cubemaps and local audio');

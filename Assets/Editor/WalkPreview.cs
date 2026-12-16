@@ -13,6 +13,11 @@ static class WalkPreview
         if(SessionState.GetBool("Anzu.Preview",false)) EditorApplication.update+=Next;
     }
     public static void BakeAndRun(){ YamateImport.Generate();Run(); }
+    public static void BakeTest(){ YamateImport.Generate();Test(); }
+    public static void Test(){
+        EditorSceneManager.OpenScene("Assets/Generated/Yamate.unity");
+        EditorApplication.EnterPlaymode();
+    }
     public static void Run(){
         EditorSceneManager.OpenScene("Assets/Generated/Yamate.unity");
         SessionState.SetBool("Anzu.Preview",true);

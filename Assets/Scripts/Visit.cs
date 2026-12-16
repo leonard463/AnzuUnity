@@ -5,8 +5,7 @@ public partial class Yamate
 {
     Vector3 place, returnPoint;
     bool hug,playingToy,up,prayed,poster,posterZoom;
-    bool fired;
-    Vector3 starOrigin,starGoal;
+    Vector3 starGoal;
     Mesh confetti,splash;
     Vector3[] paper,foam;
     float lastRipple=-10,coinAt=-10;
@@ -17,7 +16,7 @@ public partial class Yamate
     Vector3 Tower=>new Vector3(0,6.48f,160);
     Vector3 Tree=>new Vector3(-27.6f,-.8f,-33);
     void Begin(string name){
-        activity=name;actionTime=0;pose=-1;aim=false;speed=Vector3.zero;
+        activity=name;actionTime=0;pose=-1;CancelBeret(false);speed=Vector3.zero;
         returnPoint=pos;place=pos;prayed=false;playingToy=false;drawTime=4;
     }
     void Leave(){
@@ -31,32 +30,33 @@ public partial class Yamate
         actor.transform.rotation=Quaternion.LookRotation(-facing)*Quaternion.Euler(0,lie?90:0,0);
         if(rail)Voice("rail");
     }
-    bool TryRest(bool railOnly,bool lie)
+    static readonly Vector3[] benches={new(-23.23f,-.4f,-19.4f),new(-24.93f,-.4f,-27.7f)};
+    bool TryRest(bool railOnly,bool lie,bool preview=false)
     {
         Vector3 center=coast?Tower:new Vector3(-33.08f,0,0);
         var radial=Vector3.ProjectOnPlane(pos-center,Vector3.up).normalized;
         float rad=coast?2.56f:34.57f;
         if(Abs(Gap(center)-rad)<.92f&&(coast?pos.y>19&&!(pos.x>1.55f&&Abs(pos.z-160)<.93f):Abs(pos.y)<.25f)){
-            Rest(center+radial*rad+Vector3.up*(coast?14.49f:1.109f),-radial,true,false);return true;
+            if(!preview)Rest(center+radial*rad+Vector3.up*(coast?14.49f:1.109f),-radial,true,false);return true;
         }
         if(coast||railOnly)return false;
         Vector3 normal=Vector3.ProjectOnPlane(pos-Pool,Vector3.up).normalized;
         if(Abs(Gap(Pool)-11.79f)<1.53f&&normal.x<.3f&&!(normal.z<-.9f&&Abs(pos.x+16.8f)<2.6f)){
-            Rest(Pool+normal*11.79f+Vector3.up*.7435f,-normal,false,lie);return true;
+            if(!preview)Rest(Pool+normal*11.79f+Vector3.up*.7435f,-normal,false,lie);return true;
         }
-        foreach(var b in new[]{new Vector3(-23.23f,-.4f,-19.4f),new Vector3(-24.93f,-.4f,-27.7f)}){
-            if(Gap(b)<2){Rest(b,Vector3.right,false,lie);return true;}
+        foreach(var b in benches){
+            if(Gap(b)<2){if(!preview)Rest(b,Vector3.right,false,lie);return true;}
         }
         for(int i=0;i<=8;i+=2){
             float a=(-6.79f+i*4.15f)/31;
             var b=center+new Vector3(Cos(a),0,Sin(a))*31;
             var dir=Vector3.ProjectOnPlane(pos-b,Vector3.up).normalized;
-            if(Gap(b)<1.97f){Rest(b+dir*.7f+Vector3.up*.446f,dir,false,lie);return true;}
+            if(Gap(b)<1.97f){if(!preview)Rest(b+dir*.7f+Vector3.up*.446f,dir,false,lie);return true;}
         }
-        for(int i=0;i<10;i++)foreach(float side in new[]{-1f,1f}){
+        for(int i=0;i<10;i++)for(int side=-1;side<=1;side+=2){
             var b=new Vector3(-16.8f+side*2.64f,1.846f,-60.39f-i*1.36f);
             b.x+=Clamp(pos.x-b.x,-1.08f,1.08f);
-            if(Gap(b)<1.13f){Rest(b,Vector3.back,false,false);return true;}
+            if(Gap(b)<1.13f){if(!preview)Rest(b,Vector3.back,false,false);return true;}
         }
         return false;
     }
@@ -76,14 +76,14 @@ public partial class Yamate
                 Begin("ladder");up=pos.y<15;actor.transform.rotation=Quaternion.Euler(0,180,0);
                 motor.enabled=false;return;
             }
-            Say("在心形装置、传送门、塔门或梯子旁互动");return;
+            return;
         }
         if(Abs(pos.x+16.8f)<4.6f&&pos.z< -70.83f&&pos.z> -81){
             Begin("pray");actor.transform.rotation=Quaternion.identity;Voice("pray");return;
         }
         if(Gap(Tree)<4.7f&&album==7){Begin("read");return;}
         if(pos.z< -8&&pos.z> -50&&Abs(pos.x+16.8f)<16){Begin("grass");return;}
-        Say("靠近蓝金传送门、草坪或教堂祭坛后按 U");
+
     }
     void Perform(float dt)
     {
@@ -131,40 +131,28 @@ public partial class Yamate
     void ContextKeys()
     {
         if(activity is "heart" or "ladder")return;
-        if(Down(KeyCode.U))Visit();
+        if(Down(KeyCode.U)){Visit();return;}
         if(Down(KeyCode.P)){if(activity=="push")Leave();else{Begin("push");Voice("push");}}
         if(Down(KeyCode.B)||Down(KeyCode.Y)){
-            if(Seated){bool change=(activity=="sit")==Down(KeyCode.Y);Leave();if(change)TryRest(false,Down(KeyCode.Y));}else if(!TryRest(false,Down(KeyCode.Y)))Say("靠近木椅、长椅、护墙或栏杆");
+            if(Seated){bool change=(activity=="sit")==Down(KeyCode.Y);Leave();if(change)TryRest(false,Down(KeyCode.Y));}else TryRest(false,Down(KeyCode.Y));
         }
         if(Down(KeyCode.K)){gust=clock;gustCenter=pos;}
         if(Down(KeyCode.V))Birds();
-        if(Down(KeyCode.Z)&&!coast&&Gap(friend)<2.25f){poster=true;Mouse(false);}
-        if(Down(KeyCode.N)&&!coast&&Abs(Gap(Pool)-3.6f)<1.2f){coinOrigin=actor.transform.position+Vector3.up;coinAt=clock;wish=Random.Range(0,wishes.Length);wishUntil=clock+4.5f;}
-        if(Down(KeyCode.J)&&!coast&&pos.x> -9){
-            scope=true;oldYaw=yaw;oldPitch=pitch;zoom=19;actor.gameObject.SetActive(false);
-            Reframe(pos+Vector3.up*1.62f,new Vector3(0,75,0));
-        }
-        bool aiming=Input.GetMouseButton(1)&&activity==""&&!scope;
-        if(aiming&&!aim)Voice("aim");
-        aim=aiming;pop.SetActive(aim);
-        if(aim&&Input.GetMouseButtonDown(0)&&clock>shotTime){
-            if(!fired){Voice("fire");fired=true;}
-            shotTime=clock+.42f;
-            var ray=new Ray(lens.position,lens.forward);
-            starOrigin=actor.transform.TransformPoint(-.26f,1.23f,-.62f);
-            starGoal=Physics.Raycast(ray,out var hit,22,1)?hit.point:ray.GetPoint(15);
-            float near(Vector3 p)=>Vector3.Cross(ray.direction,p-ray.origin).magnitude;
-            if(coast&&near(Tower+Vector3.up*15.6f)<3&&Vector3.Dot(Tower-ray.origin,ray.direction)>0)Sky(!night);
-            if(!coast){
-                foreach(var l in lampPositions)if(near(l-Vector3.up)<1.65f&&Vector3.Dot(l-ray.origin,ray.direction)>0){Sky(!night);return;}
-                if(near(Pool+Vector3.up*1.76f)<2.6f&&Vector3.Dot(Pool-ray.origin,ray.direction)>0){show=Random.Range(0,pictures);showUntil=clock+10;}
-            }
-        }
+        if(Down(KeyCode.Z)&&!coast&&Gap(friend)<2.25f){poster=true;Mouse(false);CancelBeret(false);}
+        if(Down(KeyCode.N)&&!coast&&Abs(Gap(Pool)-3.6f)<1.2f)Wish();
+        if(Down(KeyCode.J)&&!coast&&pos.x> -9&&activity=="")LookOut();
+    }
+    void Wish(){
+        coinOrigin=actor.transform.position+Vector3.up;coinAt=clock;
+        wish=Random.Range(0,wishes.Length);wishUntil=clock+4.5f;
+    }
+    void LookOut(){
+        CancelBeret(false);scope=true;oldYaw=yaw;oldPitch=pitch;zoom=19;actor.gameObject.SetActive(false);
+        Reframe(pos+Vector3.up*1.62f,new Vector3(0,75,0));
     }
     void Effects(float dt)
     {
         if(opened)door.localRotation=Quaternion.RotateTowards(door.localRotation,Quaternion.Euler(0,87.66f,0),135*dt);
-        if(aim)pop.transform.SetPositionAndRotation(actor.transform.TransformPoint(-.29f,1.08f,-.46f),Quaternion.LookRotation(lens.forward)*Quaternion.Euler(-90,0,0));
         if(!confetti){
             var fx=new GameObject("Petals and ripples").transform;
             confetti=Stream("Confetti",fx,100,new Color(1,.64f,.12f),out paper);
@@ -196,10 +184,7 @@ public partial class Yamate
                 float q=coin*2;
                 point=Vector3.Lerp(coinOrigin,Pool+Vector3.up*.29f+(pos-Pool).normalized*2,q)+Vector3.up*(3*q*(1-q));
                 w=.022f;
-            }else if(burst<0){
-                point=Vector3.Lerp(starOrigin,starGoal,1+burst/.42f)+d*(.08f+.04f*Cos(a*5));
-                w=.035f;
-            }else if(burst<1.5f){
+            }else if(burst>=0&&burst<1.5f){
                 point=starGoal+burst*(d*(1.3f+Cos(i))+Vector3.up*(1.8f+2*Sin(i)-2.45f*burst));
                 w=.041f*(1-burst/1.5f);
             }

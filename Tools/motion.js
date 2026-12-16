@@ -34,7 +34,6 @@ bake('flip',.69,()=>air=flipping=1);
 bake('hop',.54,()=>air=hop=squat=1);
 bake('slide',.7,f=>{slide.blend=1;slide.age=f*.7});
 bake('push',1.76,()=>exercise=1);
-bake('aim',1.5,()=>aimBlend=1);
 for(let i=0;i<=10;i++)bake('pose'+i,i===10?.97:3.57,()=>{
   pose=i;posture=1;if(i===7)groundSit=sitProgress=1;jacks.start=7.14;
 });

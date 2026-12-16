@@ -39,8 +39,9 @@ function collect(graph,zone){
    else if(m.onBeforeCompile.toString().includes('glassP'))kind='glass';
    else if(m.customProgramCacheKey().includes('float lane='))kind='plaza';
    else if(tex)kind=tex;
+   if(kind==='deck2')continue;
    let vc=m.vertexColors||objects.some(o=>o.instanceColor);
-   const solid=area!=='Book'&&area!=='Toy'&&area!=='Bird'&&area!=='Pop'&&
+   const solid=area!=='Book'&&area!=='Toy'&&area!=='Bird'&&
      !m.transparent&&!m.alphaTest&&!m.isShaderMaterial&&!['deck2','465b36','325e39','fff8df','ffb941','edffff','afffff','fff9de'].includes(kind)
      &&!first.name.includes(ignoredProp)&&!(area==='Cape'&&geo.attributes.position.count>200000);
    const info={zone:area,kind,hex:color,tex,vc:!!vc,solid:!!solid,cut:m.alphaTest||0,
@@ -93,7 +94,7 @@ function prop(obj,zone){
  obj.removeFromParent();obj.visible=true;obj.position.set(0,0,0);
  obj.quaternion.identity();obj.scale.setScalar(1);collect(obj,zone);
 }
-prop(makePlush(),'Toy');prop(flock[0].gull,'Bird');prop(toy,'Pop');
+prop(makePlush(),'Toy');prop(flock[0].gull,'Bird');
 walks.reading=true;storyTime();walks.reading=false;prop(walks.book,'Book');
 meta.bones=data.bones.map(([name,parent],i)=>({name,parent,pos:point(triplet(rig[i].start))}));
 for(const [i,o] of data.parts.entries()){
@@ -111,15 +112,15 @@ for(const [i,o] of data.parts.entries()){
  }
  const file='part'+i;
  write(file+'.v',new Uint8Array(v.buffer));
- // Body masks follow the two costumes. Keep eyes and face on a shared morph mesh.
+ // Preserve the full Alice mesh under the moving skirt. The uniform has a sewn-in lining.
  for(const mode of tag===1?[0,1]:[-1]){
   indices.length=0;
   for(let k=0;k<g.index.count;k+=3){
    const a=g.index.getX(k),b=g.index.getX(k+1),c=g.index.getX(k+2);
-   if(tag===1||tag===21){
+   if(tag===1&&mode===1||tag===21){
     const z=(position.getZ(a)+position.getZ(b)+position.getZ(c))/3;
     const x=abs((position.getX(a)+position.getX(b)+position.getX(c))/3);
-    if(tag===21?z<1.19&&x<.113:mode===1?z<.665||(z>.83&&z<1.294&&x<.419):z<.86||(z<1.279&&x<.414)) continue;
+    if(tag===21?z<1.19&&x<.113:z<.665||(z>.83&&z<1.294&&x<.419)) continue;
    }
    indices.push(a,c,b);
   }

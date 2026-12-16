@@ -1,5 +1,6 @@
 using System;
-using System.IO;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
 using System.Linq;
 using UnityEngine;
 
@@ -7,11 +8,10 @@ public partial class Yamate
 {
     AudioSource voice,music;
     float[] times=new float[2];
-    bool help,map,options;
-    Font font;
+    int panel,page;
+    Font font,latin;
     float voiceVol,musicVol;
     int rebinding=-1;
-    Vector2 scroll;
     readonly KeyCode[] keys={KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.Space,KeyCode.LeftShift,KeyCode.C,
         KeyCode.U,KeyCode.B,KeyCode.Y,KeyCode.T,KeyCode.G,KeyCode.F2,KeyCode.Return,KeyCode.Q,KeyCode.E,
         KeyCode.F3,KeyCode.P,KeyCode.R,KeyCode.J,KeyCode.N,KeyCode.K,KeyCode.V,KeyCode.Z,KeyCode.L,KeyCode.X,KeyCode.M,KeyCode.H,KeyCode.I,KeyCode.O,KeyCode.F};
@@ -24,10 +24,12 @@ public partial class Yamate
     void InitUI(){
         if(Silent)AudioListener.volume=0;
         font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Yu Gothic UI","Arial"},20);
+        latin=Font.CreateDynamicFontFromOSFont(new[]{"Century Gothic","Georgia","Arial"},24);
         actual=keys.Select(k=>(KeyCode)PlayerPrefs.GetInt("key"+k,(int)k)).ToArray();
         voice=gameObject.AddComponent<AudioSource>();music=gameObject.AddComponent<AudioSource>();
         music.loop=true;voice.volume=voiceVol=PlayerPrefs.GetFloat("voice",.85f);
         music.volume=musicVol=PlayerPrefs.GetFloat("music",.48f);
+        CreateOverlay();
     }
     bool Silent=>Application.isBatchMode||Array.Exists(Environment.GetCommandLineArgs(),s=>s=="-anzu-check"||s=="-noaudio");
     void Theme(){
@@ -39,143 +41,149 @@ public partial class Yamate
     }
     void Voice(string id){if(Silent)return;voice.clip=Resources.Load<AudioClip>("Local/"+id);voice.Play();}
     void Panels(int id){
-        map=id==1&&!map;help=id==2&&!help;options=id==3&&!options;rebinding=-1;
-        Mouse(false);PlayerPrefs.Save();
+        if(panel==0&&id!=0){resumeLock=locked;Mouse(false);CancelBeret(false);}
+        if(window){window.gameObject.SetActive(false);Destroy(window.gameObject);}
+        panel=id;rebinding=-1;
+        if(id==0){Mouse(resumeLock);PlayerPrefs.Save();RefreshHud(0);return;}
+        hud.gameObject.SetActive(false);
+        if(id==4)SideMenu();else PaperPanel();
     }
+    bool resumeLock;
     bool PanelInput(){
-        if(rebinding>=0)return true;
-        if(poster){
-            if(Input.GetKeyDown(KeyCode.Escape)||Down(KeyCode.Z))poster=false;
-            if(Input.GetMouseButtonDown(0))posterZoom=!posterZoom;
+        bool esc=Input.GetKeyDown(KeyCode.Escape);
+        if(rebinding>=0){
+            if(esc)Panels(3);
+            else if(Input.anyKeyDown)foreach(KeyCode code in Enum.GetValues(typeof(KeyCode))){
+                if(code==KeyCode.None||code>=KeyCode.Mouse0||!Input.GetKeyDown(code))continue;
+                int old=Array.IndexOf(actual,code);
+                if(old>=0)actual[old]=actual[rebinding];
+                actual[rebinding]=code;
+                for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt("key"+keys[i],(int)actual[i]);
+                Panels(3);break;
+            }
             return true;
         }
-        if(Down(KeyCode.M))Panels(1);
-        if(Down(KeyCode.I))Panels(2);
-        if(Down(KeyCode.O))Panels(3);
-        if((options||map||help)&&Input.GetKeyDown(KeyCode.Escape))Panels(0);
-        return options||map||help;
+        if(poster){
+            if(esc||Down(KeyCode.Z)){poster=false;posterZoom=false;Mouse(true);}
+            else if(Input.GetMouseButtonDown(0))posterZoom=!posterZoom;
+            RefreshHud(Time.unscaledDeltaTime);return true;
+        }
+        if(esc){Panels(panel==0?4:panel==4?0:4);return true;}
+        if(Down(KeyCode.M)){Panels(panel==1?0:1);return true;}
+        if(Down(KeyCode.I)){Panels(panel==2?0:2);return true;}
+        if(Down(KeyCode.O)){Panels(panel==3?0:3);return true;}
+        return panel!=0;
     }
-    static readonly Color Navy=new(.035f,.09f,.145f,.88f),Mint=new(.42f,.92f,.79f);
-    static void RectFill(float x,float y,float w,float h,Color c){
-        GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
+
+    Canvas canvas;
+    RectTransform hud,window,reticle,guide;
+    CanvasGroup bubble;
+    Text message;
+    RawImage media;
+    Sprite leaf;
+    string picture;
+    static readonly Color Ink=new(.31f,.159f,.059f),Gold=new(.74f,.55f,.235f,.87f),
+        Green=new(.69f,.76f,.05f),Ivory=new(.995f,.981f,.959f,.973f);
+    static RectTransform Box(Transform parent,string name,float x,float y,float w,float h,float ax=0,float ay=1){
+        var r=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
+        r.SetParent(parent,false);r.pivot=new Vector2(0,1);
+        r.anchorMin=r.anchorMax=new Vector2(ax,ay);r.sizeDelta=new Vector2(w,h);r.anchoredPosition=new Vector2(x,-y);
+        return r;
     }
-    void TextAt(float x,float y,string label,int size=18,int width=620){
-        var style=new GUIStyle(GUI.skin.label){font=font,fontSize=size,alignment=TextAnchor.MiddleLeft,wordWrap=false};
-        style.normal.textColor=Color.white;
-        GUI.Label(new Rect(x,y,width,size+15),label,style);
+    static Image Fill(RectTransform r,Color c){
+        var img=r.gameObject.AddComponent<Image>();img.color=c;img.raycastTarget=false;return img;
     }
-    bool Button(float x,float y,string label,int width=94){
-        RectFill(x,y,width,38,Navy);
-        var style=new GUIStyle(GUI.skin.label){font=font,fontSize=16,alignment=TextAnchor.MiddleCenter};
-        style.normal.textColor=Color.white;
-        return GUI.Button(new Rect(x,y,width,38),label,style);
+    static RectTransform Bar(Transform p,float x,float y,float w,float h,Color c){
+        var r=Box(p,"Tint",x,y,w,h);Fill(r,c);return r;
     }
-    void Atlas(){
-        float x=coast?635:606;
-        RectFill(430,154,420,418,new Color(.16f,.32f,.29f));
-        void Mark(float a,float b,string title,bool player=false){
-            float u=x+(coast?a*4:-(b-4.4f)*3.3f);
-            float v=coast?602-b*2.47f:343+(a+16.8f)*8.5f;
-            RectFill(u-5,v-5,11,11,player?Color.yellow:Mint);
-            TextAt(u+10,v-14,title,15,240);
-        }
-        if(coast){
-            for(int i=26;i<=160;i+=2){
-                float a=i<36?0:i<66?-9*Mathf.InverseLerp(36,66,i):Mathf.Lerp(-9,0,Mathf.InverseLerp(66,126,i));
-                RectFill(x+a*4,602-i*2.47f,3,5,Color.white);
-            }
-            Mark(0,160,"爪木埼灯台");Mark(0,30,"心形装置");Mark(-4,22,"回程门");
-        }else{
-            RectFill(604,342,200,3,Color.white);RectFill(604,342,3,147,Color.white);
-            Mark(-16.8f,4.4f,"樱花喷泉");Mark(-1,5,"展望台");Mark(-16.8f,-60,"教堂");Mark(-27.6f,-33,"绘本树");Mark(-8.15f,-48.2f,"传送门");
-        }
-        Mark(pos.x,pos.z,"你",true);
-        TextAt(436,577,"纪念照    "+((album&1)+((album>>1)&1)+((album>>2)&1))+" / 3    ·    "+(album==7?"绘本已解锁":"F2 进入摄影模式"));
+    Text Label(Transform p,string title,float x,float y,float w,float h,int size,Color c,TextAnchor align=TextAnchor.MiddleLeft,bool eng=false){
+        var t=Box(p,"Label",x,y,w,h).gameObject.AddComponent<Text>();
+        t.text=title;t.font=eng?latin:font;
+        if(eng)t.fontStyle=FontStyle.Bold;
+        t.fontSize=size;t.alignment=align;t.color=c;
+        t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Overflow;t.verticalOverflow=VerticalWrapMode.Overflow;
+        return t;
     }
-    void Settings(){
-        TextAt(352,156,"音乐",17);TextAt(352,204,"语音",17);
-        music.volume=musicVol=GUI.HorizontalSlider(new Rect(430,170,430,20),musicVol,0,1);
-        voice.volume=voiceVol=GUI.HorizontalSlider(new Rect(430,218,430,20),voiceVol,0,1);
-        PlayerPrefs.SetFloat("music",musicVol);PlayerPrefs.SetFloat("voice",voiceVol);
-        scroll=GUI.BeginScrollView(new Rect(350,252,580,310),scroll,new Rect(0,0,540,keys.Length*43));
-        for(int i=0;i<keys.Length;i++){
-            TextAt(15,i*43,actions[i],16,280);
-            if(Button(320,i*43,rebinding==i?"请按新键":actual[i].ToString(),186))rebinding=i;
-        }
-        GUI.EndScrollView();
-        if(Button(350,579,"恢复默认键位",162)){
-            actual=keys.ToArray();foreach(var k in keys)PlayerPrefs.DeleteKey("key"+k);rebinding=-1;
-        }
-        var e=Event.current;
-        if(rebinding>=0&&e.type==EventType.KeyDown&&e.keyCode!=KeyCode.None){
-            if(e.keyCode!=KeyCode.Escape){
-                int j=Array.IndexOf(actual,e.keyCode);
-                if(j>=0)actual[j]=actual[rebinding];
-                actual[rebinding]=e.keyCode;
-                for(int i=0;i<keys.Length;i++)PlayerPrefs.SetInt("key"+keys[i],(int)actual[i]);
-            }
-            rebinding=-1;e.Use();
-        }
+    void Clover(Transform parent,float x,float y,float size){
+        var r=Box(parent,"Clover",x,y,size,size);
+        var img=Fill(r,Green);img.sprite=leaf;
     }
-    void OnGUI()
-    {
-        if(savePicture)return;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(Screen.width/1280f,Screen.height/720f,1));
-        if(map||options||help){
-            RectFill(310,78,660,564,Navy);RectFill(310,78,660,3,Mint);
-            TextAt(348,99,options?"设置  /  音量与按键":map?coast?"海岬路线":"山手地图   ↑ 北":"横滨散步  /  操作说明",24);
-            if(Button(893,96,"×",50))Panels(0);
-            if(map)Atlas();else if(options)Settings();else{
-                string[] lines={
-                    "单击场景锁定鼠标，Esc 释放。滚轮调整距离。",
-                    "WASD 移动  ·  Shift 奔跑  ·  C 蹲下或滑铲  ·  空格二段跳",
-                    "C + 空格 兔子跳  ·  F3 开合跳  ·  P 俯卧撑  ·  G 鞋子",
-                    "Q / E 姿势  ·  4 到 9 表情  ·  0 恢复  ·  B / Y 坐下或躺下",
-                    "喷泉旁 N 许愿  ·  K 花雨  ·  J 远眺  ·  V 海鸥  ·  Z 海报",
-                    "右键瞄准，左键撒彩纸。击中路灯切换昼夜，喷泉展示 CG。",
-                    "U 读书、祈祷、通过传送门、互动心形框、开门与爬梯。",
-                    "F2 拍照  ·  1 / 2 / 3 机位  ·  Enter 保存  ·  X 网格",
-                    "相机空格上升、C 下降、滚轮变焦、L 对准角色、R 复位。",
-                    "拍齐公园三张照片解锁绘本。M 地图  ·  H 隐藏  ·  F 全屏"
-                };
-                for(int i=0;i<lines.Length;i++)TextAt(348,158+i*45,lines[i],17,605);
-            }
-            return;
+    static Sprite FourLeaves(){
+        const int n=96;
+        var tex=new Texture2D(n,n,TextureFormat.RGBA32,false);
+        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+            float u=x-47.5f,v=y-47.5f,a=Mathf.Atan2(v,u)+.25f,r=Mathf.Sqrt(u*u+v*v);
+            float t=Mathf.Cos(4*a);
+            float side=44*Mathf.Pow((1+t)*.5f,.31f)-9*Mathf.Pow(Mathf.Abs(Mathf.Cos(2*a)),39);
+            tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(side-r)));
         }
-        void Image(string file,Rect rect)=>GUI.DrawTexture(rect,Resources.Load<Texture2D>("Local/"+file),ScaleMode.ScaleToFit);
-        if(poster){RectFill(0,0,1280,720,Navy);Image("poster",posterZoom?new Rect(0,-218,1280,1150):new Rect(0,20,1280,680));return;}
-        if(showUntil>clock)Image("cg"+show,new Rect(35,95,372,222));
-        if(wishUntil>clock&&clock-coinAt>.5f)Image("wish"+(wishUntil-clock>2?(int)(clock*9)%wishes.Length:wish),new Rect(488,102,304,290));
-        if(hidden)return;
-        if(grid&&photo)for(int i=1;i<=2;i++){
-            RectFill(i*1280/3,0,1,720,Color.white*.6f);RectFill(0,i*240,1280,1,Color.white*.6f);
+        tex.Apply();return Sprite.Create(tex,new Rect(0,0,n,n),Vector2.one*.5f);
+    }
+    void CreateOverlay(){
+        var root=new GameObject("Clover",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
+        canvas=root.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+        var scaler=root.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=1;
+        new GameObject("Menu input",typeof(EventSystem),typeof(StandaloneInputModule));
+        leaf=FourLeaves();
+        hud=Box(root.transform,"Walk",0,0,0,0);hud.anchorMax=Vector2.one;hud.anchorMin=Vector2.zero;
+        guide=Box(hud,"Thirds",0,0,0,0);guide.anchorMin=Vector2.zero;guide.anchorMax=Vector2.one;
+        for(int i=1;i<=2;i++){
+            var v=Bar(guide,0,0,1,0,new Color(1,1,1,.43f));v.anchorMin=new Vector2(i/3f,0);v.anchorMax=new Vector2(i/3f,1);
+            var h=Bar(guide,0,0,0,1,new Color(1,1,1,.43f));h.anchorMin=new Vector2(0,i/3f);h.anchorMax=new Vector2(1,i/3f);
         }
-        if(aim)TextAt(633,342,"+",22);
-        RectFill(26,25,206,46,Navy);RectFill(26,25,4,46,Mint);
-        TextAt(42,30,coast?"爪木埼  /  海岬":pos.z< -50?"山手  /  教堂":pos.x> -5?"横滨  /  展望台":"横滨  /  山手公园",18);
-        if(Button(755,26,"地图 M"))Panels(1);
-        if(Button(855,26,"换装 T"))Outfit();
-        if(Button(955,26,photo?"返回 F2":"拍照 F2"))TogglePhoto();
-        if(Button(1055,26,"设置 O"))Panels(3);
-        if(Button(1155,26,"帮助 I"))Panels(2);
-        RectFill(26,648,photo?672:634,43,Navy);
-        TextAt(42,653,photo?"1 / 2 / 3   机位      X   网格      R   人物机位      Enter   保存     "+zoom.ToString("0")+"°":
-            scope?"J   结束远眺      滚轮   变焦      V   海鸥":"WASD   移动      Shift   跑      空格   跳      U   互动      R   复位      H   隐藏",16,665);
-        if(photo&&Button(720,650,"保存照片",122))Shutter();
-        if(Button(982,650,"Q",45))Pose(pose<1?10:pose-1);
-        RectFill(1027,650,174,38,Navy);TextAt(1052,652,pose<0?"切换姿势":poses[pose],17,155);
-        if(Button(1201,650,"E",45))Pose((pose+1)%11);
-        string hint=Time.unscaledTime<toastEnd?toast:Hint();
-        if(hint!=""){RectFill(432,575,416,42,Navy);TextAt(453,579,hint,16,398);}
+        guide.gameObject.SetActive(false);
+        reticle=Box(hud,"Beret",0,0,0,0,.5f,.5f);
+        Clover(reticle,-8,-8,16);reticle.gameObject.SetActive(false);
+        var tip=Box(hud,"Nearby",-144,-99,288,56,.5f,0);
+        bubble=tip.gameObject.AddComponent<CanvasGroup>();bubble.blocksRaycasts=false;bubble.alpha=0;
+        Fill(tip,new Color(.88f,.8f,.59f,.48f));
+        Bar(tip,1,1,286,54,new Color(.13f,.096f,.084f,.81f));
+        Bar(tip,2,2,284,3,new Color(1,1,1,.11f));
+        message=Label(tip,"",14,0,250,56,18,new Color(.77f,1,.87f),TextAnchor.MiddleCenter);
+        message.fontStyle=FontStyle.Bold;
+        var shade=message.gameObject.AddComponent<Shadow>();shade.effectColor=new Color(0,0,0,.9f);shade.effectDistance=new Vector2(1.3f,-1.4f);
+        Clover(tip,258,27,23);
+        media=Box(hud,"Memory",0,0,0,0,.5f,.5f).gameObject.AddComponent<RawImage>();
+        media.raycastTarget=false;media.gameObject.SetActive(false);
+    }
+    void RefreshHud(float dt){
+        bool showHud=!savePicture&&panel==0;
+        hud.gameObject.SetActive(showHud);
+        if(!showHud)return;
+        reticle.gameObject.SetActive(!hidden&&ready);
+        guide.gameObject.SetActive(!hidden&&photo&&grid);
+        bool fortune=wishUntil>clock&&clock-coinAt>.5f;
+        string image=poster?"poster":fortune?"wish"+(wishUntil-clock>2?(int)(clock*9)%wishes.Length:wish):showUntil>clock?"cg"+show:null;
+        media.gameObject.SetActive(image!=null);
+        if(image!=null){
+            if(picture!=image){picture=image;media.texture=Resources.Load<Texture2D>("Local/"+image);}
+            var size=new Vector2(media.texture.width,media.texture.height);
+            float scale=poster?(posterZoom?2:1)*Mathf.Min(1180/size.x,680/size.y):Mathf.Min(398/size.x,305/size.y);
+            media.rectTransform.sizeDelta=size*scale;
+            media.rectTransform.anchoredPosition=(poster||fortune?Vector2.zero:new Vector2(-380,167))+new Vector2(-size.x,size.y)*scale*.5f;
+        }
+        string text=hidden||poster||image!=null||ready?"":clock<toastEnd?toast:Hint();
+        if(text!="")message.text=text;
+        bubble.alpha=Mathf.MoveTowards(bubble.alpha,text==""?0:1,dt*6);
     }
     string Hint(){
-        if(photo||scope)return "";
-        if(Gap(coast?Return:Gate)<3.12f)return coast?"U    返回山手":"U    前往爪木埼灯台";
-        if(coast)return Gap(Tower)<4.7f?"U    开门 / 攀梯":Gap(new Vector3(0,0,30))<2.15f?"U    把布偶放上心形框":"";
-        if(Gap(friend)<2.25f)return "Z    查看布偶海报";
-        if(pos.z< -70.83f)return "U    合掌祈祷";
-        if(Gap(Pool)<4.8f)return "N    许愿    ·    空格    越过池沿";
-        if(Gap(Tree)<4.7f)return "U    树下读书";
+        if(photo||scope||activity!="")return "";
+        string KeyHint(KeyCode key,string action)=>Key(key)+"   「"+action+"」";
+        if(Gap(coast?Return:Gate)<3.12f)return KeyHint(KeyCode.U,coast?"返回山手":"前往海岬");
+        if(coast){
+            if(Gap(new Vector3(0,0,30))<2.15f)return KeyHint(KeyCode.U,"放上布偶");
+            if(Gap(Tower)<4.8f&&pos.z<159&&pos.y<10&&!opened)return KeyHint(KeyCode.U,"打开塔门");
+            if(Gap(Tower)<2.9f&&pos.z>159)return KeyHint(KeyCode.U,pos.y<15?"登上灯塔":"下梯子");
+        }else{
+            if(Gap(friend)<2.25f)return KeyHint(KeyCode.Z,"查看海报");
+            if(Mathf.Abs(pos.x+16.8f)<4.6f&&pos.z< -70.83f&&pos.z> -81)return KeyHint(KeyCode.U,"合掌祈祷");
+            if(Mathf.Abs(Gap(Pool)-3.6f)<1.2f)return KeyHint(KeyCode.N,"向喷泉许愿");
+            if(Gap(Tree)<4.7f&&album==7)return KeyHint(KeyCode.U,"翻开绘本");
+        }
+        if(TryRest(false,false,true))return KeyHint(KeyCode.B,"坐下");
+        if(!coast&&(Gap(Tree)<3.4f||Gap(new Vector3(-8,0,-19))<2.5f))return KeyHint(KeyCode.U,"草地阅读");
+        if(!coast&&Gap(new Vector3(-.63f,0,4.21f))<1.6f&&pos.y>=-.1f&&pos.y<.38f)return KeyHint(KeyCode.J,"远眺海湾");
         return "";
     }
 }

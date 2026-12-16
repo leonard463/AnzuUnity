@@ -4,7 +4,7 @@ public partial class Yamate : MonoBehaviour
 {
     public Camera cameraRig;
     public AnzuRig actor;
-    public GameObject park, cape, book, plush, bird, pop;
+    public GameObject park, cape, book, plush, bird;
     public Transform door;
     public Vector3[] lampPositions;
     public Vector3 friend;
@@ -12,7 +12,7 @@ public partial class Yamate : MonoBehaviour
     public int[] wishes;
     static readonly Vector3 Pool=new(-16.8f,-.866f,4.4f),Gate=new(-8.15f,.68f,-48.2f),Return=new(-4.35f,0,26);
     CharacterController motor;
-    bool coast,photo,grid,scope,hidden,locked,aim,opened;
+    bool coast,photo,grid,scope,hidden,locked,ready,opened;
     float yaw,pitch,range,zoom=42,vy,wet,slide,flip,clock,actionTime,shotTime=-9,toastEnd;
     Vector3 speed;
     int jumps,pose=-1,mood,station=-1,album;
@@ -31,7 +31,7 @@ public partial class Yamate : MonoBehaviour
         InitUI();LightScene();Home(false);
         if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-anzu-check")>=0)StartCoroutine(CheckPlayer());
     }
-    void Say(string message){toast=message;toastEnd=Time.unscaledTime+2.6f;}
+    void Say(string message){toast=message;toastEnd=clock+1.85f;}
     void Mouse(bool grab){
         locked=grab;Cursor.visible=!grab;
         Cursor.lockState=grab?CursorLockMode.Locked:CursorLockMode.None;
@@ -42,8 +42,8 @@ public partial class Yamate : MonoBehaviour
     public void Home(bool toCape,bool fromPortal=false)
     {
         coast=toCape;park.SetActive(!coast);cape.SetActive(coast);
-        photo=scope=aim=false;pose=-1;station=-1;mood=0;slide=flip=vy=wet=0;jumps=0;speed=Vector3.zero;
-        activity="";wishUntil=showUntil=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);pop.SetActive(false);
+        photo=scope=false;CancelBeret(true);pose=-1;station=-1;mood=0;slide=flip=vy=wet=0;jumps=0;speed=Vector3.zero;
+        activity="";wishUntil=showUntil=toastEnd=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);
         actor.gameObject.SetActive(true);
         Warp(coast?new Vector3(2.53f,.12f,27.52f):fromPortal?new Vector3(-8.15f,1.08f,-47.8f):new Vector3(-8.16f,-.84f,2.04f));
         yaw=coast?19.65f:fromPortal?180:-91.85f;pitch=-2;range=coast?7.52f:3.4f;
@@ -53,7 +53,7 @@ public partial class Yamate : MonoBehaviour
     }
     void Outfit(){
         actor.uniform=!actor.uniform;actor.Dress();
-        Voice(actor.uniform?"uniform":"alice");Say(actor.uniform?"校服":"爱丽丝服");
+        Voice(actor.uniform?"uniform":"alice");
     }
     void Pose(int i){
         if(frozen)return;
@@ -103,8 +103,8 @@ public partial class Yamate : MonoBehaviour
         if((hit&CollisionFlags.Above)!=0)vy=Mathf.Min(vy,0);
         if(pos.y< -39){Home(coast);return;}
         actor.transform.position=pos;
-        if(aim||moving||slide>0){
-            Vector3 dir=aim?Quaternion.Euler(0,yaw,0)*Vector3.forward:slide>0?speed:wish;
+        if(ready||WindingUp||moving||slide>0){
+            Vector3 dir=ready||WindingUp?Quaternion.Euler(0,yaw,0)*Vector3.forward:slide>0?speed:wish;
             actor.transform.rotation=Quaternion.Slerp(actor.transform.rotation,Quaternion.LookRotation(-dir),1-Mathf.Exp(-16*dt));
         }
         flip=Mathf.Max(0,flip-dt);
@@ -117,11 +117,12 @@ public partial class Yamate : MonoBehaviour
         if(pose>=0&&activity=="")action="pose"+pose;
         bool crouch=Held(KeyCode.C)&&!photo;
         if(action==""){
-            action=flip>0?"flip":jumps>0?crouch?"hop":"jump":slide>0?"slide":aim?"aim":
+            action=flip>0?"flip":jumps>0?crouch?"hop":"jump":slide>0?"slide":
                 photo||speed.sqrMagnitude<.02f?crouch?"crouch":mood==0?"idle":"mood"+mood:
                 crouch?"crawl":speed.magnitude>3?"run":"walk";
         }
         actor.Sample(action,mood,dt,flip>0?360*Mathf.SmoothStep(0,1,flip/.69f):0,wet);
+        UpdateBeret(dt);
         if(photo&&station<0&&!frozen&&activity==""){
             Vector3 toCam=lens.position-actor.head.position;
             var facing=-actor.transform.forward;
@@ -131,9 +132,8 @@ public partial class Yamate : MonoBehaviour
     }
     void Update()
     {
-        if(PanelInput())return;
-        if(Input.GetMouseButtonDown(0)&&!locked&&Input.mousePosition.y>90&&Input.mousePosition.y<Screen.height-70)Mouse(true);
-        if(Input.GetKeyDown(KeyCode.Escape))Mouse(false);
+        if(checking||PanelInput())return;
+        if(!locked&&(Input.GetMouseButtonDown(0)||Input.GetMouseButtonDown(1)))Mouse(true);
         if(Down(KeyCode.H))hidden=!hidden;
         if(Down(KeyCode.F))Screen.fullScreen=!Screen.fullScreen;
         if(Down(KeyCode.F2))TogglePhoto();
@@ -147,8 +147,7 @@ public partial class Yamate : MonoBehaviour
         float dt=Time.deltaTime;
         clock+=dt;
         if(locked){
-            yaw+=Input.GetAxisRaw("Mouse X")*2.25f;
-            pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*2.1f,photo?-88:-19,89);
+            RotateView(Input.GetAxisRaw("Mouse X")*2.25f,-Input.GetAxisRaw("Mouse Y")*2.1f);
         }
         var wish=Direction();
         bool run=Held(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
@@ -159,9 +158,10 @@ public partial class Yamate : MonoBehaviour
             ContextKeys();
             if(!scope)Step(wish,run,Held(KeyCode.C),Down(KeyCode.Space),Down(KeyCode.C),dt);
             Orbit();
+            if(!scope)BeretInput(Input.GetMouseButton(1),Input.GetMouseButtonDown(0));
         }
         if(!frozen)AnimatePlayer(dt);
         else actor.SampleFrozenFace(mood);
-        Effects(dt);Breeze(clock);
+        Effects(dt);Breeze(clock);RefreshHud(dt);
     }
 }
