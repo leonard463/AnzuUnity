@@ -44,6 +44,7 @@ public partial class Yamate : MonoBehaviour
     }
     public void Home(bool toCape,bool fromPortal=false)
     {
+        EndChange();
         coast=toCape;park.SetActive(!coast);cape.SetActive(coast);
         photo=scope=false;CancelBeret(true);pose=-1;station=-1;mood=0;slide=flip=vy=wet=0;jumps=0;speed=Vector3.zero;
         activity="";wishUntil=showUntil=toastEnd=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);
@@ -53,11 +54,6 @@ public partial class Yamate : MonoBehaviour
         actor.transform.rotation=Quaternion.Euler(0,coast?yaw+180:yaw,0);
         actor.Sample("idle",0,0,0,0,true);
         Sky(night);Theme();Orbit();
-    }
-    void Outfit(){
-        actor.uniform=!actor.uniform;actor.Dress();
-        string sound=actor.uniform?"uniform":"alice";
-        Voice(sound);Note(actor.uniform?"换上了校服。":"换上了爱丽丝服。",sound);
     }
     void Pose(int i){
         if(frozen)return;

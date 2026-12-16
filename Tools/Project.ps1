@@ -24,7 +24,7 @@ if ($Task -eq 'Import'){
 $log="$project\Logs\$Task.log"
 $flags=@('-batchmode','-noaudio','-force-d3d11','-logFile',"`"$log`"")
 if ($Task -eq 'Check'){
-    $unity="$project\Build\Anzu.exe"
+    $unity="$project\Build\Win64\Clover Day's Anzu Edition.exe"
     $flags+='-anzu-check'
 } else {
     $method=@{Import='YamateImport.Generate';Preview='WalkPreview.Run';Build='YamateImport.Build'}[$Task]

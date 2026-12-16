@@ -45,7 +45,7 @@ public partial class Yamate
     int closedFrame=-1;
     RectTransform overlay,dialog;
     void Panels(int id){
-        if(panel==Walk&&id!=Walk){resumeLock=locked;Mouse(false);CancelBeret(false);}
+        if(panel==Walk&&id!=Walk){resumeLock=locked;Mouse(false);CancelBeret(false);EndChange();}
         if(overlay){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
         foreach(var t in localImages)Destroy(t);
         localImages.Clear();

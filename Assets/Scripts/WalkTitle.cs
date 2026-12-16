@@ -6,7 +6,19 @@ using UnityEngine.UI;
 public partial class Yamate
 {
     RawImage landscape,dissolve;
-    Text subtitle,edition;
+    Text edition;
+    Font signature;
+    void Logo(){
+        var logo=Layer("title_title_logo").rectTransform;
+        if(!signature)signature=Font.CreateDynamicFontFromOSFont(new[]{"Segoe Script","Georgia","Arial"},24);
+        var mark=Label(logo,"Anzu Edition",215,133,200,40,23,new Color(1,.99f,.81f),TextAnchor.MiddleCenter);
+        mark.name="Anzu Edition";mark.font=signature;mark.fontStyle=FontStyle.Bold;
+        mark.rectTransform.localRotation=Quaternion.Euler(0,0,5);
+        var border=mark.gameObject.AddComponent<Outline>();
+        border.effectColor=new Color(.19f,.31f,.062f,.96f);border.effectDistance=new Vector2(1.35f,-1.35f);
+        var shadow=mark.gameObject.AddComponent<Shadow>();
+        shadow.effectColor=new Color(.08f,.13f,.016f,.38f);shadow.effectDistance=new Vector2(1.2f,-1.7f);
+    }
     int season;
     float sceneTime;
     Texture2D Scenery(int index)=>Art("title_bg_"+(1+index)+"_base");
@@ -14,8 +26,7 @@ public partial class Yamate
         titleMode=true;sceneTime=0;
         landscape=Backdrop("Harbour",Scenery(season));
         dissolve=Backdrop("Evening",Scenery((season+1)%4));dissolve.color=Color.clear;
-        Layer("title_title_logo");
-        subtitle=Label(window,"杏 铃   ・   横 滨 散 步",440,262,400,28,16,Ink,TextAnchor.MiddleCenter);
+        Logo();
         ArtButton("title_start",()=>BeginWalk(null));
         var resume=ArtButton("title_continue",()=>BeginWalk(ReadSlot(-1)));
         if(!HasSlot(-1))DisableButton(resume);
@@ -23,12 +34,12 @@ public partial class Yamate
         ArtButton("title_extra",OpenAlbum);
         ArtButton("title_config",()=>Panels(Config));
         ArtButton("title_exit",AskExit);
-        edition=Label(window,"YAMATE  WALKS     /     "+Application.version,400,689,480,20,10,Ink,TextAnchor.MiddleCenter,true);
+        edition=Label(window,"v"+Application.version,400,689,480,20,10,Ink,TextAnchor.MiddleCenter,true);
         Lettering(0);
     }
     void Lettering(float blend){
         Color At(int scene)=>scene==2?new Color(1,.978f,.90f):Ink;
-        subtitle.color=edition.color=Color.Lerp(At(season),At((season+1)%4),blend);
+        edition.color=Color.Lerp(At(season),At((season+1)%4),blend);
     }
     static void DisableButton(CloverButton b){
         b.interactable=false;b.hover=null;

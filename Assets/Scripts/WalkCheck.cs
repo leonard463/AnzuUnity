@@ -18,14 +18,20 @@ public partial class Yamate
         canvas.worldCamera=cameraRig;canvas.planeDistance=.2f;
         canvas.renderMode=RenderMode.ScreenSpaceCamera;
         const float dt=1f/45;
-        void Grab(string name){
+        bool movie=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-anzu-movie")>=0;
+        if(movie)Directory.CreateDirectory(Path.Combine(path,"Change"));
+        var tex=new Texture2D(view.width,view.height,TextureFormat.RGB24,false);
+        void Grab(string name,bool video=false){
             RenderTexture.active=view;
-            var tex=new Texture2D(view.width,view.height,TextureFormat.RGB24,false);
             tex.ReadPixels(new Rect(0,0,view.width,view.height),0,0);tex.Apply();
-            File.WriteAllBytes(Path.Combine(path,name+".png"),tex.EncodeToPNG());
-            RenderTexture.active=null;Destroy(tex);
-            Debug.Log("Anzu: "+name+" at "+pos);
+            RenderTexture.active=null;
+            if(video)File.WriteAllBytes(Path.Combine(path,"Change",name+".jpg"),tex.EncodeToJPG(97));
+            else{
+                File.WriteAllBytes(Path.Combine(path,name+".png"),tex.EncodeToPNG());
+                Debug.Log("Anzu: "+name+" at "+pos);
+            }
         }
+        void DressForShot(bool school){actor.uniform=school;actor.Dress();}
         int failures=0;
         void Verify(string label,bool ok){
             Debug.Log("Anzu: "+label+(ok?" PASS":" FAIL"));
@@ -55,11 +61,11 @@ public partial class Yamate
             }
             else ClickOn(key);
         }
-        for(int frame=-163;frame<=694;frame++){
+        for(int frame=-163;frame<=997;frame++){
             yield return null;
             switch(frame){
                 case -154:
-                    Grab("player-title");Verify("first launch",panel==Title&&!HasSlot(-1));
+                    Grab("player-title");Verify("logo edition",window.Find("title_title_logo/Anzu Edition").GetComponent<UnityEngine.UI.Text>().text=="Anzu Edition");Verify("first launch",panel==Title&&!HasSlot(-1));
                     SetScene(1);break;
                 case -148:Grab("player-sunset");SetScene(1);break;
                 case -142:Grab("player-title-night");SetScene(1);break;
@@ -107,12 +113,12 @@ public partial class Yamate
                 case 51:Grab("player-settings");Panels(1);break;
                 case 59:Grab("player-map");Panels(0);Pose(1);
                     Verify("Alice foundation",actor.pieces[^1].enabled&&actor.pieces[10].sharedMesh.triangles.Length>50000);break;
-                case 78:Grab("player-alice");Outfit();break;
+                case 78:Grab("player-alice");DressForShot(true);break;
                 case 99:Grab("player-pose");start=pos;break;
                 case 118:Grab("player-hold");break;
                 case 142:Grab("player-throw");Verify("hat stays on, spare in flight",actor.pieces[System.Array.IndexOf(actor.tags,24)].enabled&&airborne&&actor.beret.gameObject.activeSelf);break;
                 case 161:Verify("moving during throw",Vector3.Distance(pos,start)>1&&actor.FabricMotion>.15f);break;
-                case 205:Verify("beret returned",!airborne&&!ready&&!actor.beret.gameObject.activeSelf);Home(false);Outfit();RotateView(0,-88);break;
+                case 205:Verify("beret returned",!airborne&&!ready&&!actor.beret.gameObject.activeSelf);Home(false);DressForShot(false);RotateView(0,-88);break;
                 case 220:Grab("player-sky");Verify("zenith",lens.forward.y>.999f);RotateView(370,-270);break;
                 case 228:Verify("full pitch",Mathf.Abs(lens.forward.y)<.01f);Frame(0);break;
                 case 247:Grab("player-church");TestLens(new Vector3(-4.77f,1.52f,-4.73f),new Vector3(-2.35f,1.51f,4.57f),62);break;
@@ -122,8 +128,8 @@ public partial class Yamate
                 case 336:Grab("player-hint");Verify("nearby prompt",bubble.alpha>.98f&&Hint().Contains("许愿"));Wish();break;
                 case 366:Verify("wish",wishUntil>clock);Home(false);Frame(0);TestLens(pos+new Vector3(1.48f,1.438f,.03f),pos+Vector3.up*1.31f,28);break;
                 case 387:Grab("player-portrait");Home(true);Frame(0);break;
-                case 407:Grab("player-cape");Home(false);Outfit();Sky(true);break;
-                case 425:Grab("player-night");Home(false);Sky(false);Outfit();break;
+                case 407:Grab("player-cape");Home(false);DressForShot(true);Sky(true);break;
+                case 425:Grab("player-night");Home(false);Sky(false);DressForShot(false);break;
                 case 439:TogglePhoto();break;
                 case 452:Grab("player-air");TogglePhoto();Home(false);break;
                 case 454:yaw=-75;pitch=-2;break;
@@ -144,10 +150,32 @@ public partial class Yamate
                     OpenAlbum();break;
                 case 687:Grab("player-photos");Tap("extra_cg_item0");break;
                 case 691:Verify("local album",panel==PhotoView&&photos.Length==1&&localImages.Count==1);Back();break;
+                case 692:Panels(Walk);Sky(false);Home(false);range=3.3f;break;
+                case 718:Outfit();break;
+                case 734:Grab("player-dress-start");Verify("before sweep",changing&&!actor.uniform);break;
+                case 742:Verify("old outfit at 0.53s",!actor.uniform);break;
+                case 743:Verify("new outfit at 0.55s",actor.uniform&&changing);break;
+                case 747:Grab("player-dress-uniform");break;
+                case 758:Grab("player-dress-trail");break;
+                case 786:
+                    Verify("clean finish",!changing&&actor.uniform&&actor.pieces[17].sharedMaterials.Length==1);
+                    Pose(1);break;
+                case 812:Outfit();break;
+                case 842:Grab("player-dress-alice");Verify("return to Alice",!actor.uniform&&actor.pieces[^1].enabled);break;
+                case 881:Verify("change keeps pose",!changing&&pose==1);break;
+                case 904:Sky(true);Home(false);range=3.3f;break;
+                case 907:secondTab=true;Panels(Menu);break;
+                case 916:
+                    start=pos;Tap("Outfit");
+                    Verify("outfit from side menu",panel==Walk&&changing&&!actor.uniform);break;
+                case 944:Grab("player-dress-night");Verify("walk during change",actor.uniform&&changing&&Vector3.Distance(pos,start)>.65f);break;
+                case 985:Verify("trail expired",!changing&&actor.uniform);break;
+                case 989:Outfit();Panels(Menu);Verify("pause settles change",!changing&&!actor.uniform);break;
             }
             if(panel==0){
                 clock+=dt;
-                bool crossing=frame>=100&&frame<161;
+                if(frame>=700&&frame<904)yaw=-91.85f+12*Mathf.Sin((frame-700)*.03f);
+                bool crossing=frame>=100&&frame<161||frame>=916&&frame<958;
                 if(!photo){
                     Step(crossing?Vector3.forward:Vector3.zero,false,false,frame==431,false,dt);
                     Orbit();
@@ -157,7 +185,9 @@ public partial class Yamate
                 Effects(dt);Breeze(clock);RefreshHud(dt);
             }
             Canvas.ForceUpdateCanvases();cameraRig.Render();
+            if(movie&&frame>=700&&frame<904)Grab((frame-700).ToString("D4"),true);
         }
+        Destroy(tex);
         Debug.Log("Anzu: Windows player check complete. Audio="+AudioListener.volume+" Failures="+failures);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.Exit(failures);

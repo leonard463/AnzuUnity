@@ -6,8 +6,16 @@ class LocalTextures : AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
-        if (!assetPath.StartsWith("Assets/Resources/Local/")) return;
         var t = (TextureImporter)assetImporter;
+        if (assetPath=="Assets/Brand/Anzu.png"){
+            t.alphaIsTransparency=true;
+            t.textureCompression=TextureImporterCompression.Uncompressed;
+            t.maxTextureSize=512;
+            t.mipmapEnabled=false;
+            t.wrapMode=TextureWrapMode.Clamp;
+            return;
+        }
+        if (!assetPath.StartsWith("Assets/Resources/Local/")) return;
         string name = Path.GetFileNameWithoutExtension(assetPath);
         t.maxTextureSize = name == "StoneRings" ? 4096 : 2048;
         t.textureCompression = TextureImporterCompression.Uncompressed;

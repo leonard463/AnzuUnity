@@ -154,6 +154,7 @@ public partial class Yamate
     }
     void Effects(float dt)
     {
+        ChangeFrame();
         if(opened)door.localRotation=Quaternion.RotateTowards(door.localRotation,Quaternion.Euler(0,87.66f,0),135*dt);
         if(!confetti){
             var fx=new GameObject("Petals and ripples").transform;

@@ -17,7 +17,10 @@ public partial class Yamate
     int slotPage;
     string dataRoot;
     void OpenJournal(){
-        dataRoot=checking?Path.Combine(Path.GetDirectoryName(Application.consoleLogPath),"CheckSaves",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")):Application.persistentDataPath;
+        dataRoot=Application.persistentDataPath;
+        var old=Path.Combine(Path.GetDirectoryName(dataRoot),"Anzu Yokohama");
+        if(Directory.Exists(Path.Combine(old,"Walks"))||Directory.Exists(Path.Combine(old,"Photos")))dataRoot=old;
+        if(checking)dataRoot=Path.Combine(Path.GetDirectoryName(Application.consoleLogPath),"CheckSaves",DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         Directory.CreateDirectory(Path.Combine(dataRoot,"Walks"));
     }
     string SavePath(int slot)=>Path.Combine(dataRoot,"Walks",slot switch {-1=>"continue",0=>"quick",_=>slot.ToString("00")}+".json");

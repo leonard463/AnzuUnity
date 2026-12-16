@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.Build;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -300,7 +301,15 @@ public static partial class YamateImport
     }
     public static void Build()
     {
-        var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Build/Anzu.exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
+        var portrait=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Brand/Anzu.png");
+        foreach(var target in new[]{NamedBuildTarget.Unknown,NamedBuildTarget.Standalone}){
+            var sizes=PlayerSettings.GetIconSizes(target,IconKind.Application);
+            PlayerSettings.SetIcons(target,sizes.Select(_=>portrait).ToArray(),IconKind.Application);
+            Debug.Log("Anzu: Icon "+target.TargetName+" "+string.Join(", ",sizes));
+        }
+        AssetDatabase.SaveAssets();
+        Directory.CreateDirectory("Build/Win64");
+        var report=BuildPipeline.BuildPlayer(new[]{ScenePath},"Build/Win64/"+PlayerSettings.productName+".exe",BuildTarget.StandaloneWindows64,BuildOptions.None);
         Debug.Log("Anzu: "+report.summary.result);
         if(report.summary.totalErrors>0)EditorApplication.Exit(1);
     }
