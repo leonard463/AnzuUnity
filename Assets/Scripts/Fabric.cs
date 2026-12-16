@@ -59,6 +59,21 @@ public partial class AnzuRig
         if(reach>0||swing>0&&swing<.83f)ThrowPose(reach,swing);
     }
 
+    public const float CoinRelease=.46f;
+    public void TossCoin(float t){
+        // Cup the coin near the waist, then flick up from the elbow and open the palm.
+        float raise=SmoothStep(0,1,t/.19f);
+        float draw=SmoothStep(0,1,InverseLerp(.16f,.32f,t));
+        float flick=SmoothStep(0,1,InverseLerp(.31f,CoinRelease,t));
+        float relax=SmoothStep(0,1,InverseLerp(.55f,.89f,t));
+        float weight=raise*(1-relax);
+        Vector3 Path(Vector3 hold,Vector3 low,Vector3 toss)=>Vector3.Slerp(Vector3.Slerp(hold,low,draw),toss,flick);
+        TurnJoint(125,(-2+9*draw-11*flick)*weight,(12*draw-21*flick)*weight);
+        AimJoint(upper,elbow,Path(new(-.21f,-.94f,-.31f),new(-.47f,-.88f,.24f),new(-.42f,-.31f,-.95f)),weight);
+        AimJoint(elbow,wrist,Path(new(.46f,.72f,-.66f),new(.11f,-.58f,-.84f),new(.23f,.71f,-.78f)),weight);
+        AimJoint(wrist,joints[244],Path(new(.23f,.37f,-.88f),new(.02f,-.55f,-.91f),new(.18f,.93f,-.32f)),weight);
+    }
+
     // Character space is -Z forward and -X on her right.
     void ThrowPose(float reach,float t){
         float Phase(float from,float to)=>SmoothStep(0,1,InverseLerp(from,to,t));

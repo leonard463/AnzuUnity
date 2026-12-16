@@ -17,7 +17,7 @@ public partial class Yamate
     bool WindingUp=>airborne&&!released;
     void BeretInput(bool held,bool click){
         if(!held)waitRelease=false;
-        if(activity!=""||airborne||waitRelease)return;
+        if(activity!=""||airborne||waitRelease||clock-coinAt<.89f)return;
         if(held&&!ready){ready=true;released=false;pose=-1;}
         if(!ready||held&&!click)return;
         ready=false;waitRelease=held;airborne=true;released=false;tossAt=clock;
@@ -69,6 +69,6 @@ public partial class Yamate
         hat.gameObject.SetActive(false);
         starGoal=landing;shotTime=clock;
         if(destination==Souvenir.Lamp||destination==Souvenir.Tower)Sky(!night);
-        if(destination==Souvenir.Pool){show=Random.Range(0,pictures);showUntil=clock+8;}
+        if(destination==Souvenir.Pool)ShowFountainPicture();
     }
 }

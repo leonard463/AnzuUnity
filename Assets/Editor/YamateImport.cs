@@ -62,7 +62,8 @@ public static partial class YamateImport
         }
         if(part.zone=="Cape"){
             if(part.kind=="art3")return Rushes(label,xyz);
-            ShapeCape(part,xyz,uv,colors);
+            if(part.file=="m74")return Offshore(label,xyz);
+            ShapeCape(part,xyz,colors);
         }
         var tri=new int[part.indices];
         Buffer.BlockCopy(File.ReadAllBytes(Raw+(skin?part.indexFile:part.file+".i")),0,tri,0,tri.Length*4);
@@ -95,10 +96,8 @@ public static partial class YamateImport
             }
             xyz=verts.ToArray();normals=ns.ToArray();uv=tc.ToArray();tri=faces.ToArray();colors=cs.ToArray();
         }
-        bool rocks=part.file is "m74" or "m76" or "m77";
-        if(rocks)RockSurface(ref xyz,ref uv,ref colors,ref tri);
         mesh.vertices=xyz;mesh.uv=uv;mesh.triangles=tri;
-        if(rocks)mesh.RecalculateNormals();else mesh.normals=normals;
+        if(part.file=="m72")mesh.RecalculateNormals();else mesh.normals=normals;
         if(part.vc)mesh.colors32=colors;
         if(skin)mesh.boneWeights=weights;
         mesh.RecalculateTangents();mesh.RecalculateBounds();
@@ -186,7 +185,7 @@ public static partial class YamateImport
             }
             if(scan=="seaside_rock"){
                 color=new Color(1.29f,1.37f,1.37f);
-                m.SetTextureScale("_BaseColorMap",Vector2.one*(p.file=="m74"?.096f:.27f));
+                m.SetTextureScale("_BaseColorMap",Vector2.one*(p.file=="m74"?.26f:.43f));
                 p.gloss=.29f;
             }
             if(p.file=="m72"){
@@ -309,13 +308,17 @@ public static partial class YamateImport
             if(!areas.ContainsKey(p.zone))areas.Add(p.zone,Child(p.zone));
             string label=$"{p.zone}-{p.file}-{p.kind}";
             var obj=Child(label,areas[p.zone].transform);
-            var mesh=LoadMesh(p,label);AssetDatabase.CreateAsset(mesh,Out+label+".asset");
+            var mesh=p.file is "m76" or "m77"
+                ? Columns(label,areas["Cape"].transform,p.file=="m76"?-1:1)
+                : LoadMesh(p,label);
+            AssetDatabase.CreateAsset(mesh,Out+label+".asset");
             obj.AddComponent<MeshFilter>().sharedMesh=mesh;
             var r=obj.AddComponent<MeshRenderer>();r.sharedMaterial=Surface(p,label);
             if(p.solid && !(p.zone=="Park"&&p.count==397791) && !(p.zone=="Cape"&&p.count==207360))
                 obj.AddComponent<MeshCollider>().sharedMesh=mesh;
             if(p.kind is "sea" or "pool" or "gate")r.shadowCastingMode=ShadowCastingMode.Off;
         }
+        BuildShore(areas["Cape"].transform);
         BakeTide(areas["Cape"].transform);
         Verges(areas["Cape"].transform);
         Gallery(areas["Cape"].transform);
@@ -331,7 +334,7 @@ public static partial class YamateImport
         motor.transform.position=rig.transform.position=new Vector3(-8.16f,-.84f,2.04f);
         rig.transform.rotation=Quaternion.Euler(0,-91.85f,0);
         var camera=Child("Yamate Camera").AddComponent<Camera>();
-        camera.tag="MainCamera";camera.fieldOfView=42;camera.nearClipPlane=.035f;camera.farClipPlane=1200;
+        camera.tag="MainCamera";camera.fieldOfView=42;camera.nearClipPlane=.035f;camera.farClipPlane=3900;
         camera.transform.position=new Vector3(-4.76f,.095f,2.15f);camera.transform.rotation=Quaternion.Euler(-2,-91.85f,0);
         camera.gameObject.AddComponent<AudioListener>();
         var hd=camera.gameObject.AddComponent<HDAdditionalCameraData>();

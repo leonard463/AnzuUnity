@@ -9,12 +9,20 @@ function Get-ScanFile($file, $path){
     if ((Get-FileHash $path -Algorithm MD5).Hash -ne $file.md5){throw "Checksum mismatch for $path"}
     Write-Output $path
 }
-foreach ($id in 'seaside_rock','gravel_concrete_03','japanese_cedar_planks','white_plaster_02','leafy_grass','tree_bark_03','red_brick','wood_table_001','shrub_04','jacaranda_tree') {
+foreach ($id in 'coastal_cliff_01','coastal_cliff_02','coast_rocks_05','seaside_rock','gravel_concrete_03','japanese_cedar_planks','white_plaster_02','leafy_grass','tree_bark_03','red_brick','wood_table_001','shrub_04','jacaranda_tree') {
     if (!(Test-Path "Local/$id.json")) {
         curl.exe -fsSL --retry 2 -A 'AnzuYamate/0.1 (personal Unity game development)' --max-time 20 -o "Local/$id.json" "https://api.polyhaven.com/files/$id"
     }
     $d=Get-Content "Local/$id.json" -Raw|ConvertFrom-Json
-    if ($id -in 'jacaranda_tree','shrub_04'){
+    if ($id -like 'coast*'){
+        $model=$d.gltf.'2k'.gltf
+        Get-ScanFile $model "$raw/$id.gltf"
+        foreach ($item in $model.include.PSObject.Properties){
+            if ($item.Name -like '*.bin'){Get-ScanFile $item.Value "$raw/$id.bin"}
+            if ($item.Name -like '*_diff_*'){Get-ScanFile $item.Value "Assets/Resources/Local/$id.jpg"}
+            if ($item.Name -like '*_nor_gl_*'){Get-ScanFile $item.Value "Assets/Resources/Local/$id-normal.jpg"}
+        }
+    } elseif ($id -in 'jacaranda_tree','shrub_04'){
         $model=$d.gltf.'1k'.gltf
         Get-ScanFile $model "$raw/$id.gltf"
         foreach ($item in $model.include.PSObject.Properties){

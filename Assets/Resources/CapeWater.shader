@@ -25,6 +25,10 @@ Shader "Yamate/Pacific"
             struct Varyings {float4 position:SV_POSITION;float3 sea:TEXCOORD0;};
             Varyings Vert(float3 p:POSITION){
                 Varyings o;
+                // Concentrate vertices at the tide line and push the outer rings to the horizon.
+                float2 delta=p.xz-float2(0,96);
+                float2 edge=saturate((abs(delta)-390)/380);
+                p.xz+=sign(delta)*edge*edge*3200;
                 p.y+=.28*sin(.47*p.x+.29*p.z+1.8*_Time.y)+.13*sin(.38*p.x-.65*p.z+1.7*_Time.y);
                 o.position=TransformObjectToHClip(p);
                 o.sea=p;
@@ -47,16 +51,23 @@ Shader "Yamate/Pacific"
                 float margin=max(abs(atlas.x-.5),abs(atlas.y-.5));
                 float shore=SAMPLE_TEXTURE2D(_Shore,sampler_Shore,atlas).r*28.33;
                 shore+=smoothstep(.438,.494,margin)*30;
-                float slow=Noise(.107*x+_Time.y*.081);
+                float2 wind=float2(.86,.49);
+                float t=_Time.y;
+                float slow=Noise(.087*x+float2(.071,-.043)*t);
+                float swell=Noise(.037*x-wind*t*.114);
+                float depth=shore*(.72+.65*swell)+1.13*slow;
                 float chop=Noise(x*.54-_Time.y*.22);
                 float grain=Noise(x*2.3-_Time.y*.33);
-                x+=slow*4.3+chop*.67;
+                float2 drift=float2(slow,swell);
+                float bed=Noise(x*.49+drift*.38)+.52*Noise(x*1.53+drift);
+                float lace=Noise(4.4*x+drift*4-t*wind*.68);
+                x+=drift*5+chop*.48;
                 float2 slope=0;
                 float crest=0;
                 float2 dir=normalize(float2(1,.46));
-                float k=.475,amplitude=.075;
+                float k=.397,amplitude=.067;
                 float footprint=max(length(ddx(x)),length(ddy(x)));
-                for(int j=0;j<9;j++){
+                for(int j=0;j<11;j++){
                     float fade=1-smoothstep(.45,3.1,k*footprint);
                     float a=k*dot(x,dir)-sqrt(9.81*k)*_Time.y+chop*3;
                     float s=sin(a),c=cos(a);
@@ -64,27 +75,38 @@ Shader "Yamate/Pacific"
                     crest+=s*fade*amplitude;
                     x-=dir*c*amplitude/k;
                     dir=mul(float2x2(.565,-.825,.825,.565),dir);
-                    k*=1.86;amplitude*=.88;
+                    k*=1.91;amplitude*=.894;
                 }
                 float3 N=normalize(float3(-slope.x,1,-slope.y));
                 float3 V=normalize(_WorldSpaceCameraPos-i.sea);
                 float3 R=reflect(-V,N);
-                float f=.055+.9*pow(1-saturate(dot(N,V)),4);
-                float shoal=exp(-shore*.138);
-                float3 water=lerp(float3(.005,.047,.094),float3(.009,.154,.20),saturate(.33+crest*1.83+slow*.24));
-                water=lerp(water,float3(.031,.41,.365),shoal*(.57+.52*chop));
-                float surface=shore+.63*sin(_Time.y*1.28+slow*9)+chop*1.68+grain*.82;
-                float foam=smoothstep(.42,1.37,grain+.6*chop)*exp(-max(0,surface-1)*.84);
-                foam+=.51*exp(-3.1*abs(surface-2.41))*smoothstep(.33,.82,grain);
-                float3 cloud=lerp(float3(.37,.54,.67),float3(.13,.32,.56),saturate(R.y*2.6));
-                float gleam=pow(saturate(dot(R,normalize(float3(7,8,-4)))),340);
-                float fade=1-exp(-.0028*length(_WorldSpaceCameraPos-i.sea));
-                float3 c=lerp(lerp(water,cloud,f)+gleam*3.7,float3(.58,.73,.81),fade);
-                float3 night=lerp(float3(.001,.012,.025)+water*.069,float3(.053,.071,.116),f)+gleam*.74;
-                c=lerp(c,float3(.79,.932,.938),saturate(foam*1.07));
-                night+=float3(.046,.073,.11)*foam;
-                float horizon=1-smoothstep(260,652,length(_WorldSpaceCameraPos.xz-i.sea.xz));
-                return float4(lerp(c*11600,night*3850,_Dark)*GetCurrentExposureMultiplier(),horizon);
+                float distance=length(_WorldSpaceCameraPos-i.sea);
+                float f=.023+.55*pow(1-saturate(dot(N,V)),4.6);
+                float shoal=exp(-depth*.091);
+                float3 water=lerp(float3(.003,.036,.114),float3(.006,.128,.24),saturate(.3+crest*1.17+swell*.56));
+                float3 shallows=lerp(float3(.006,.102,.15),float3(.028,.46,.385),smoothstep(.16,1.27,bed+.19*slow));
+                water=lerp(water,shallows,shoal);
+                float peak=sin(shore*1.32+slow*5.8+chop*1.73+t*2.17);
+                float uprush=shore-1.14*peak-.71*sin(t*1.3+6*swell)-.31*grain;
+                float film=.51*grain+.34*chop+.39*lace;
+                float wash=saturate(1.1-uprush*.32);
+                float foam=smoothstep(.62,1.14,film+.28*wash)*wash;
+                float breakLine=abs(uprush-2.32-.83*grain-.4*lace);
+                foam+=exp(-breakLine*1.81)*smoothstep(.35,.84,film)*.84;
+                foam+=.32*smoothstep(.65,.84,film)*exp(-shore*.21);
+                float whiteCaps=smoothstep(.171,.243,crest+.048*(grain-.5))*saturate((chop+lace-.64)*1.2);
+                foam=saturate(foam+whiteCaps*.36);
+                float3 cloud=lerp(float3(.2,.356,.505),float3(.098,.237,.43),saturate(R.y*2.6));
+                float spec=saturate(dot(R,normalize(float3(7,8,-4))));
+                float gleam=pow(spec,710)*4.3+pow(spec,82)*.23;
+                float3 c=lerp(water,cloud,f)+gleam;
+                c=lerp(c,float3(.68,.88,.967)*(.62+.49*lace),foam);
+                float3 night=lerp(float3(.001,.009,.025)+water*.053,float3(.044,.064,.116),f)+gleam*.19;
+                night+=float3(.058,.103,.141)*foam;
+                float haze=1-exp(-.00117*distance);
+                c=lerp(c,float3(.195,.331,.493),haze);
+                float horizon=1-smoothstep(740,3010,distance);
+                return float4(lerp(c*10150,night*3850,_Dark)*GetCurrentExposureMultiplier(),horizon);
             }
             ENDHLSL
         }

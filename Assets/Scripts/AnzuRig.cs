@@ -56,7 +56,8 @@ public partial class AnzuRig : MonoBehaviour
     static Quaternion Read(float[] a,int i) => new(a[i],a[i+1],a[i+2],a[i+3]);
     public void SampleFrozenFace(int mood)
     {
-        var c=clips[mood==0?state:"mood"+mood];
+        var automatic=state.StartsWith("mood")?"idle":state;
+        var c=clips[mood==0?automatic:"mood"+mood];
         int n=face.sharedMesh.blendShapeCount;
         int offset=8+joints.Length*4;
         int start=(int)((age/c.seconds%1)*c.frames)*(offset+n)+offset;

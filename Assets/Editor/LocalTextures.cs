@@ -47,6 +47,7 @@ class LocalTextures : AssetPostprocessor
             t.filterMode=FilterMode.Trilinear;
             t.wrapModeV=TextureWrapMode.Clamp;
         }
+        if(name.StartsWith("coast"))t.textureCompression=TextureImporterCompression.CompressedHQ;
         if (name is "BayDay" or "BayNight")
         {
             t.maxTextureSize = 8192;

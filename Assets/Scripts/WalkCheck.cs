@@ -63,7 +63,7 @@ public partial class Yamate
             }
             else ClickOn(key);
         }
-        for(int frame=-163;frame<=2244;frame++){
+        for(int frame=-163;frame<=2700;frame++){
             yield return null;
             switch(frame){
                 case -154:
@@ -136,7 +136,7 @@ public partial class Yamate
                 case 294:Grab("player-bay");Sky(true);break;
                 case 317:Grab("player-bay-night");Sky(false);Home(false);Warp(new Vector3(-12.37f,-.846f,4.4f));break;
                 case 336:Grab("player-hint");Verify("nearby prompt",bubble.alpha>.98f&&Hint().Contains("许愿"));Wish();break;
-                case 366:Verify("wish",wishUntil>clock);Home(false);Frame(0);TestLens(pos+new Vector3(1.48f,1.438f,.03f),pos+Vector3.up*1.31f,28);break;
+                case 366:Verify("coin released before draw",coinFree&&coin.gameObject.activeSelf&&wishUntil==0);Home(false);Frame(0);TestLens(pos+new Vector3(1.48f,1.438f,.03f),pos+Vector3.up*1.31f,28);break;
                 case 387:Grab("player-portrait");Home(true);Frame(0);break;
                 case 407:Grab("player-cape");Home(false);DressForShot(true);Sky(true);break;
                 case 425:Grab("player-night");Home(false);Sky(false);DressForShot(false);break;
@@ -147,6 +147,14 @@ public partial class Yamate
                 case 530:
                     Debug.Log($"Anzu: throw target={destination} travel={travel:F3} elapsed={clock-tossAt:F3} airborne={airborne}");
                     Verify("pool hit consumes spare",showUntil>clock&&destination==Souvenir.Pool&&!airborne&&!actor.beret.gameObject.activeSelf);break;
+                case 532:
+                    TogglePhoto();TestLens(Pool+new Vector3(9,2,-3),Pool+Vector3.up*3.2f,47);break;
+                case 542:
+                    Grab("player-fountain");prior=memory.transform.position;Warp(pos+Vector3.forward*4);
+                    TestLens(Pool+new Vector3(-8,2,1),Pool+Vector3.up*3.8f,49);break;
+                case 552:
+                    Verify("CG anchored above spout",memory.gameObject.activeInHierarchy&&prior==memory.transform.position&&prior==Pool+Vector3.up*5.12f&&!media.gameObject.activeSelf);
+                    Grab("player-memory");EndLens();break;
                 case 555:Verify("spare stays hidden",!airborne&&!actor.beret.gameObject.activeSelf);Home(false);break;
                 case 557:
                     var delta=lampPositions[0]-Vector3.up*.55f-pos-Vector3.up*1.26f;
@@ -224,17 +232,98 @@ public partial class Yamate
                     yaw=aim.eulerAngles.y;pitch=aim.eulerAngles.x;break;
                 case 2169:Verify("short press winds up",WindingUp&&actor.transform.InverseTransformPoint(actor.wrist.position).z>.2f);break;
                 case 2243:Verify("tower hit brings back the Milky Way",destination==Souvenir.Tower&&night&&stars.activeInHierarchy&&!airborne);break;
+                case 2244:
+                    Home(false);Sky(false);DressForShot(true);
+                    actor.transform.rotation=Quaternion.identity;Panels(Expressions);break;
+                case 2249:Tap("Mood6");Verify("walk expression",mood==6&&!photo&&panel==Walk);break;
+                case 2260:
+                    MovementInput(true);Verify("walk movement clears expression",mood==0);
+                    TogglePhoto();TestLens(pos+new Vector3(1.1f,1.49f,-1.36f),pos+Vector3.up*1.36f,27);break;
+                case 2286:
+                    Panels(Expressions);break;
+                case 2292:
+                    Grab("player-expressions");Tap("Mood5");
+                    Verify("photo expression",mood==5&&photo&&panel==Walk);break;
+                case 2320:
+                    Grab("player-gaze");Verify("looks into camera",Vector3.Angle(-actor.head.forward,lens.position-actor.head.position)<6);
+                    ToggleGaze();break;
+                case 2348:
+                    Grab("player-avert");Verify("gaze off",Quaternion.Angle(gaze,Quaternion.identity)<1&&mood==5);
+                    MovementInput(true);Verify("camera motion clears expression",mood==0&&!lookAtCamera);
+                    EndLens();jumps=1;TogglePhoto();ToggleGaze();
+                    TestLens(pos+new Vector3(1.1f,1.49f,-1.36f),pos+Vector3.up*1.36f,27);Panels(Expressions);break;
+                case 2352:Tap("Mood7");break;
+                case 2375:
+                    Verify("pose frozen, head follows",frozen&&mood==7&&Vector3.Angle(-actor.head.forward,lens.position-actor.head.position)<6);
+                    Panels(Expressions);MovementInput(true);
+                    Verify("movement dismisses list",mood==0&&panel==Walk);EndLens();Home(false);
+                    for(int i=0;i<3;i++){
+                        var s=stations[i];TogglePhoto();TestLens(s.eye+Vector3.right,s.at,48);
+                        Verify("manual composition "+i,Landmark()==i);EndLens();
+                    }
+                    Home(true);Warp(new Vector3(.8f,.08f,28.9f));start=pos;Visit();
+                    Verify("instant independent placement",heartDoll.activeInHierarchy&&activity==""&&pos==start&&!plush.activeSelf);
+                    break;
+                case 2394:
+                    Verify("walk away from doll",Vector3.Distance(start,pos)>.32f&&heartDoll.activeSelf);
+                    PlaceDoll(false);
+                    TogglePhoto();TestLens(new Vector3(.28f,2.59f,26.75f),new Vector3(0,2.64f,30),31);break;
+                case 2415:
+                    Grab("player-perched");dollAt=clock-15;dollExpiry=clock-5;UpdateDoll();
+                    Verify("stable past ten in photo",heartDoll.activeSelf&&heartDoll.transform.position==saddle);
+                    EndLens();Verify("ten fresh seconds",Mathf.Abs(dollExpiry-clock-10)<.001f);
+                    clock+=9.97f;UpdateDoll();Verify("stable until ten",heartDoll.activeSelf);
+                    clock+=.04f;UpdateDoll();Verify("stable expiry",!heartDoll.activeSelf);
+                    PlaceDoll(true);TogglePhoto();
+                    TestLens(new Vector3(1.74f,1.33f,25.4f),new Vector3(0,1.41f,30),44);
+                    break;
+                case 2504:Verify("still perched before two",heartDoll.transform.position==saddle);break;
+                case 2516:Verify("falls after two during photo",heartDoll.transform.position.y<saddle.y-.14f);break;
+                case 2521:Grab("player-falling");break;
+                case 2523:TestLens(new Vector3(.92f,.46f,27.56f),new Vector3(.15f,.22f,28.91f),34);break;
+                case 2541:
+                    Grab("player-fallen");Verify("fallen doll rests",heartDoll.activeSelf&&heartDoll.transform.position.y<.22f);
+                    clock+=12;UpdateDoll();Verify("fallen retained in photo",heartDoll.activeSelf);
+                    EndLens();clock+=10.02f;UpdateDoll();Verify("fallen expiry",!heartDoll.activeSelf);
+                    PlaceDoll(true);clock+=10.01f;UpdateDoll();Verify("normal ten second expiry",!heartDoll.activeSelf);
+                    TogglePhoto();TestLens(new Vector3(-3.6f,20.95f,159),new Vector3(-56,-11,115),64);break;
+                case 2554:Grab("player-west");TestLens(new Vector3(-46,1,194),new Vector3(0,-2,153),57);break;
+                case 2566:Grab("player-cliffs");Home(false);
+                    Warp(new Vector3(-12.52f,-.84f,4.4f));DressForShot(true);yaw=-90;break;
+                case 2587:
+                    Wish();break;
+                case 2598:
+                    Grab("player-coinhand");
+                    Verify("coin in palm",!coinFree&&Vector3.Distance(coin.position,actor.Grip)<.002f&&coin.gameObject.activeSelf);
+                    break;
+                case 2602:prior=actor.wrist.position;break;
+                case 2610:
+                    Grab("player-flick");Verify("hand flick",coinFree&&actor.wrist.position.y>prior.y+.3f);
+                    break;
+                case 2620:
+                    Grab("player-coinair");
+                    Verify("coin peaks above hand",coin.position.y>coinOrigin.y+.22f&&wishUntil==0);
+                    break;
+                case 2645:Verify("no slip before splash",wishUntil==0&&!media.gameObject.activeSelf);break;
+                case 2648:Verify("draw after splash",wishUntil>clock&&!coin.gameObject.activeSelf&&media.gameObject.activeSelf&&ripple==coinLanding);break;
+                case 2666:Grab("player-fortune");Home(true);
+                    TogglePhoto();TestLens(new Vector3(-41,-6,127),new Vector3(-14,-13,132),51);break;
+                case 2680:Grab("player-joints");TestLens(new Vector3(5,6,173),new Vector3(-2.5f,0,99),61);break;
+                case 2699:Grab("player-landward");break;
             }
             if(panel==0){
                 clock+=dt;
                 if(frame>=700&&frame<904)yaw=-91.85f+12*Mathf.Sin((frame-700)*.03f);
                 bool crossing=frame>=100&&frame<161||frame>=916&&frame<958;
                 if(!photo){
-                    Step(crossing?Vector3.forward:Vector3.zero,false,false,frame==431,false,dt);
+                    Step(frame>=2375&&frame<2394?Vector3.right:crossing?Vector3.forward:Vector3.zero,false,false,frame==431,false,dt);
                     Orbit();
                     BeretInput(frame>=100&&frame<124||frame>=455&&frame<=467||frame>=558&&frame<570||frame==2155,false);
                 }
-                if(!frozen)AnimatePlayer(dt);else actor.SampleFrozenFace(mood);
+                AnimatePlayer(dt);
+                if(frame>=2587&&frame<2646){
+                    TestLens(pos+new Vector3(-.96f,1.19f,2.84f),pos+new Vector3(-.75f,1.13f,0),42);
+                }
                 Effects(dt);Breeze(clock);RefreshHud(dt);
                 if(frame>=128&&frame<=145){
                     var p=actor.transform;

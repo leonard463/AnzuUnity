@@ -16,6 +16,32 @@ public partial class Yamate
         Click(r,action);return text;
     }
     void SwapTab(){secondTab=!secondTab;Panels(Menu);}
+    void ExpressionMenu(){
+        var outside=Box(overlay,"Outside",0,0,0,0);
+        outside.anchorMin=Vector2.zero;outside.anchorMax=Vector2.one;
+        outside.SetAsFirstSibling();Hit(outside,()=>Panels(Walk)).hover=null;
+        window.anchorMin=window.anchorMax=window.pivot=new Vector2(1,.5f);
+        window.anchoredPosition=new Vector2(-32,0);window.sizeDelta=new Vector2(214,416);
+        Bar(window,3,5,214,416,new Color(.13f,.062f,.02f,.24f));
+        Fill(window,new Color(1,.977f,.94f,.95f)).raycastTarget=true;
+        Bar(window,0,0,4,416,Gold);
+        Label(window,"Expression",25,12,176,35,22,Ink,TextAnchor.MiddleLeft,true);
+        Label(window,"表情",26,45,135,20,13,Ink);
+        Mark(window,153,20,39,false);
+        Bar(window,22,76,170,1,Gold);
+        (int id,string name)[] options={(0,"自然"),(4,"开心招手"),(5,"眨眼比 V"),(6,"害羞捧脸"),(7,"惊讶"),(8,"难过落泪"),(9,"开怀大笑")};
+        for(int i=0;i<options.Length;i++){
+            var (id,name)=options[i];
+            var row=Box(window,"Mood"+id,15,85+i*45,185,43);
+            if(mood==id){
+                Bar(row,0,1,185,41,new Color(.69f,.78f,.26f,.17f));
+                Mark(row,13,11,22,false);
+            }
+            Label(row,name,50,0,130,43,17,Ink);
+            Click(row,()=>{mood=id;Panels(Walk);});
+            row.GetComponent<CloverButton>().hover+=over=>actor.SampleFrozenFace(over?id:mood);
+        }
+    }
     void SideMenu(){
         window.anchorMin=window.anchorMax=window.pivot=new Vector2(1,0);
         window.anchoredPosition=Vector2.zero;window.localScale=Vector3.one*1.24f;
@@ -31,7 +57,7 @@ public partial class Yamate
         }
         if(secondTab){
             Row("Outfit",actor.uniform?"爱丽丝服":"换上校服",374,()=>{Outfit();Panels(Walk);});
-            Row("Pose","切换姿势",403,()=>{Pose((pose+1)%11);Panels(Walk);});
+            Row("Pose","切换姿势",403,()=>{Pose(pose==10?-1:pose+1);Panels(Walk);});
             Row("Photo",photo?"退出摄影":"进入摄影",433,()=>{TogglePhoto();Panels(Walk);});
             Row("Album","旅行相册",462,OpenAlbum);
         }else{
@@ -74,14 +100,14 @@ public partial class Yamate
             "Esc 打开菜单，Tab 切换到散步页","方向键 / "+K(KeyCode.W)+K(KeyCode.A)+K(KeyCode.S)+K(KeyCode.D)+"   移动，滚轮拉近",
             K(KeyCode.LeftShift)+"   奔跑，"+K(KeyCode.Space)+"   跳跃 / 二段跳",K(KeyCode.C)+"   下蹲 / 滑铲，蹲跳可连跳",
             K(KeyCode.U)+"   互动、读书、祈祷、传送",K(KeyCode.B)+" / "+K(KeyCode.Y)+"   坐下 / 躺下，移动起身",
-            K(KeyCode.T)+" / "+K(KeyCode.G)+"   换装 / 鞋子",K(KeyCode.Q)+" / "+K(KeyCode.E)+"   姿势，4 – 9 表情，0 恢复",
+            K(KeyCode.T)+" / "+K(KeyCode.G)+"   换装 / 鞋子",K(KeyCode.Q)+"   表情列表，移动恢复自然",
             K(KeyCode.F3)+" / "+K(KeyCode.P)+"   开合跳 / 俯卧撑",K(KeyCode.N)+" / "+K(KeyCode.Z)+"   许愿 / 查看海报",
             K(KeyCode.K)+" / "+K(KeyCode.V)+"   花雨 / 海鸥",K(KeyCode.R)+" / "+K(KeyCode.J)+"   复位 / 望远镜"};
         string[] right={
             "按住右键取帽，松开抛出","按住右键时也可以单击左键","抛向路灯或灯塔可切换昼夜","抛向喷泉可看纪念图",
-            K(KeyCode.F2)+"   摄影，"+K(KeyCode.Return)+"   保存照片","1 / 2 / 3   景点机位，滚轮变焦",
+            K(KeyCode.F2)+"   摄影，"+K(KeyCode.Return)+"   保存照片",K(KeyCode.E)+"   切换看镜头，滚轮变焦",
             K(KeyCode.Space)+" / "+K(KeyCode.C)+"   升降，"+K(KeyCode.R)+"  恢复机位",
-            K(KeyCode.L)+" / "+K(KeyCode.X)+"   对准人物 / 九宫格","拍齐公园三景可在大树下读绘本",
+            K(KeyCode.L)+" / "+K(KeyCode.X)+"   对准人物 / 九宫格","拍教堂外景、祭坛和树，解锁绘本",
             K(KeyCode.M)+" / "+K(KeyCode.O)+"   地图 / 设置",K(KeyCode.H)+" / "+K(KeyCode.F)+"   隐藏提示 / 全屏",K(KeyCode.I)+"   打开或关闭操作说明"};
         for(int i=0;i<left.Length;i++){
             Label(window,left[i],39,88+i*37,315,34,16,Ink);

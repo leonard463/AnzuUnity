@@ -47,28 +47,7 @@ public static partial class YamateImport
         return mesh;
     }
 
-    static void RockSurface(ref Vector3[] points,ref Vector2[] tex,ref Color32[] colors,ref int[] faces){
-        var v=new List<Vector3>(points);var uv=new List<Vector2>(tex);var c=new List<Color32>(colors);
-        var edges=new Dictionary<(int,int),int>();
-        var split=new List<int>(4*faces.Length);
-        int Mid(int a,int b){
-            if(a>b)(a,b)=(b,a);
-            if(edges.TryGetValue((a,b),out int index))return index;
-            index=v.Count;edges[(a,b)]=index;
-            var p=(v[a]+v[b])*.5f;
-            float detail=PerlinNoise(p.x*.81f,p.z*.68f)-.48f;
-            p.y+=detail*Min(2.6f,Vector3.Distance(v[a],v[b])*.42f);
-            v.Add(p);uv.Add((uv[a]+uv[b])*.5f);c.Add(Color32.Lerp(c[a],c[b],.5f));
-            return index;
-        }
-        for(int i=0;i<faces.Length;i+=3){
-            int a=faces[i],b=faces[i+1],d=faces[i+2],ab=Mid(a,b),bd=Mid(b,d),da=Mid(d,a);
-            split.AddRange(new[]{a,ab,da,b,bd,ab,d,da,bd,ab,bd,da});
-        }
-        points=v.ToArray();tex=uv.ToArray();colors=c.ToArray();faces=split.ToArray();
-    }
-
-    static void ShapeCape(Part p,Vector3[] v,Vector2[] uv,Color32[] colors){
+    static void ShapeCape(Part p,Vector3[] v,Color32[] colors){
         // Lift the brass caps clear of the steel tubes beneath them.
         if(p.file=="m100")for(int i=0;i<v.Length;i++)
             if(v[i].z>161.38f&&Abs(v[i].x)<.54f&&v[i].y>20.67f)v[i].y+=.006f;
@@ -91,25 +70,7 @@ public static partial class YamateImport
             colors[i]=colors[i+1]=new Color(.063f,.112f,.033f);
             colors[i+2]=Color.Lerp(new(.14f,.23f,.065f),new(.39f,.42f,.122f),PerlinNoise(root.x*2,root.z));
         }
-        if(p.file=="m72")for(int i=0;i<v.Length;i++){
-            var c=(Color)colors[i];float meadow=SmoothStep(0,1,InverseLerp(-8,-1,v[i].y));
-            colors[i]=Color.Lerp(new(.37f,.31f,.28f),new Color(.64f,.86f,.58f)*(.62f+c.g),meadow);
-        }
-        if(p.file=="m74")for(int i=0;i<v.Length;i++){
-            var a=v[i];
-            float noise=PerlinNoise(.15f*a.x,.15f*a.z)+.32f*PerlinNoise(a.x,a.z);
-            v[i].y+=(noise-.66f)*3.6f;
-            colors[i]=Color.Lerp(new(.35f,.34f,.32f),new(.184f,.42f,.237f),
-                SmoothStep(0,1,(a.y+19)/4))*Lerp(.55f,1.37f,noise);
-            uv[i]=new Vector2(a.x+.31f*a.y,a.z+.39f*a.y);
-        }
-        if(p.file is "m76" or "m77")for(int i=0;i<v.Length;i++){
-            var a=v[i];
-            float noise=PerlinNoise(a.x*.18f,a.z*.18f);
-            float seam=PerlinNoise(a.x*.94f+.28f*a.y,a.z*.63f);
-            v[i]+=new Vector3(1.6f*(noise-.5f),1.38f*(seam-.51f)+3.9f*(noise-.52f),.7f*seam);
-            colors[i]=Color.white*Lerp(.35f,1,(a.y+20)*.41f);
-        }
+        if(p.file=="m72")HeadlandRelief(v,colors);
     }
 
     // Follow both edges of the curved path, with roots on the terrain rather than on the paving.
@@ -246,8 +207,10 @@ public static partial class YamateImport
         System.Array.Fill(distance,90);
         foreach(var filter in coast.GetComponentsInChildren<MeshFilter>()){
             var mesh=filter.sharedMesh;
-            if(!new[]{"m72","m74","m76","m77"}.Contains(mesh.name.Split('-')[1]))continue;
+            bool ledge=mesh.name=="coast_rocks_05-lod1";
+            if(!ledge&&!new[]{"m72","m74","m76","m77"}.Any(id=>mesh.name.StartsWith("Cape-"+id+"-")))continue;
             var v=mesh.vertices;var tri=mesh.triangles;
+            if(ledge)for(int i=0;i<v.Length;i++)v[i]=filter.transform.TransformPoint(v[i]);
             for(int i=0;i<v.Length;i++)v[i]=new Vector3((v[i].x+256)*3,(v[i].z+156)*3,v[i].y);
             for(int i=0;i<tri.Length;i+=3){
                 Vector3 a=v[tri[i]],b=v[tri[i+1]],c=v[tri[i+2]];

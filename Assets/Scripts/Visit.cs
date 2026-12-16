@@ -9,9 +9,9 @@ public partial class Yamate
     Mesh confetti,splash;
     Vector3[] paper,foam;
     float lastRipple=-10,coinAt=-10;
-    Vector3 ripple,coinOrigin;
+    Vector3 ripple;
     float drawTime,playEnd,wishUntil,showUntil;
-    int wish,show;
+    int wish;
     bool Seated=>activity is "sit" or "lie";
     Vector3 Tower=>new Vector3(0,6.48f,160);
     Vector3 Tree=>new Vector3(-27.6f,-.8f,-33);
@@ -69,7 +69,7 @@ public partial class Yamate
         if(Gap(coast?Return:Gate)<3.12f){EnterGate();return;}
         if(coast){
             if(Gap(new Vector3(0,0,30))<2.15f){
-                Begin("heart");Note("把布偶放在海边的心形框上。");actor.transform.rotation=Quaternion.Euler(0,180,0);return;
+                PlaceDoll(Random.value<.5f);Note("把布偶放在海边的心形框上。");return;
             }
             if(Gap(Tower)<4.8f&&pos.z<159&&pos.y<10){opened=true;Note("打开了灯塔的门。");Say("门已打开 · 走到梯子边按 U");return;}
             if(Gap(Tower)<2.9f&&pos.z>159){
@@ -109,20 +109,34 @@ public partial class Yamate
             book.transform.SetPositionAndRotation(p.TransformPoint(0,sit?.38f:1.116f,sit?-.349f:-.30f),p.rotation*Quaternion.Euler(sit?-44:12,0,0));
         }
         if(activity=="ladder")Climb(t,dt);
-        if(activity=="heart"){
-            float f=Clamp01((t-.4f)/.94f);
-            actor.transform.position=Vector3.Lerp(pos,new Vector3(0,.03f,29.64f),Clamp01(t*3))+Vector3.up*(4*1.16f*f*(1-f));
-            plush.SetActive(true);plush.transform.localScale=Vector3.one*1.51f;
-            float fall=Clamp(t-2.88f,0,.72f);
-            var perch=new Vector3(0,2.58f-4.73f*fall*fall,30+fall);
-            plush.transform.SetPositionAndRotation(Vector3.Lerp(actor.transform.position+new Vector3(0,1.55f,.32f),perch,Clamp01((t-.65f)*4)),Quaternion.Euler(123*fall,0,0));
-            if(t>4.5f)Leave();
-        }
+    }
+
+    GameObject heartDoll;
+    bool dollFalls;
+    float dollAt,dollExpiry;
+    static readonly Vector3 saddle=new(0,2.716f,30);
+    void PlaceDoll(bool fall){
+        dollFalls=fall;dollAt=clock;dollExpiry=clock+10;
+        heartDoll.transform.localScale=Vector3.one*1.51f;
+        heartDoll.transform.SetPositionAndRotation(saddle,Quaternion.identity);
+        heartDoll.SetActive(true);
+    }
+    void UpdateDoll(){
+        if(!heartDoll.activeSelf)return;
+        if(!photo&&clock>=dollExpiry){heartDoll.SetActive(false);return;}
+        float t=clock-dollAt-2;
+        if(!dollFalls||t<=0)return;
+        // Tumble toward the camera side of the frame and settle on the path.
+        t=Min(t,.96f);
+        float bounce=Clamp01((t-.72f)/.24f);
+        float height=Max(.16f,saddle.y-4.91f*t*t)+.069f*Sin(PI*bounce);
+        heartDoll.transform.SetPositionAndRotation(new Vector3(.29f*t,height,30-1.27f*t),
+            Quaternion.Euler(90*Clamp01(t/.72f)-7*Sin(PI*bounce),-19*t,0));
     }
     void Birds(){birds=clock;flight=Quaternion.Euler(0,yaw,0)*Vector3.forward;}
     void ContextKeys()
     {
-        if(activity is "heart" or "ladder")return;
+        if(activity=="ladder")return;
         if(Down(KeyCode.U)){Visit();return;}
         if(Down(KeyCode.P)){if(activity=="push")Leave();else{Begin("push");Voice("push");}}
         if(Down(KeyCode.B)||Down(KeyCode.Y)){
@@ -134,11 +148,6 @@ public partial class Yamate
         if(Down(KeyCode.N)&&!coast&&Abs(Gap(Pool)-3.6f)<1.2f)Wish();
         if(Down(KeyCode.J)&&!coast&&pos.x> -9&&activity=="")LookOut();
     }
-    void Wish(){
-        Note("在樱花喷泉边投下硬币，许了个愿。");
-        coinOrigin=actor.transform.position+Vector3.up;coinAt=clock;
-        wish=Random.Range(0,wishes.Length);wishUntil=clock+4.5f;
-    }
     void LookOut(){
         Note("透过望远镜看横滨港。");
         CancelBeret(false);scope=true;oldYaw=yaw;oldPitch=pitch;zoom=19;actor.gameObject.SetActive(false);
@@ -146,7 +155,7 @@ public partial class Yamate
     }
     void Effects(float dt)
     {
-        GateFrame();ChangeFrame();
+        GateFrame();ChangeFrame();UpdateDoll();FountainEffects();
         if(opened)door.localRotation=Quaternion.RotateTowards(door.localRotation,Quaternion.Euler(0,87.66f,0),135*dt);
         if(!confetti){
             var fx=new GameObject("Petals and ripples").transform;
@@ -168,18 +177,14 @@ public partial class Yamate
             if(age>1.2f)System.Array.Clear(foam,0,foam.Length);
             splash.vertices=foam;splash.RecalculateBounds();
         }
-        float burst=clock-shotTime,coin=clock-coinAt;
-        if(burst>1.5f&&coin>.5f&&confetti.bounds.size.sqrMagnitude==0)return;
+        float burst=clock-shotTime;
+        if(burst>1.5f&&confetti.bounds.size.sqrMagnitude==0)return;
         for(int i=0;i<100;i++){
             float a=i*2.4f;
             var d=new Vector3(Cos(a),0,Sin(a));
             Vector3 point=Vector3.zero;
             float w=0;
-            if(coin<.5f){
-                float q=coin*2;
-                point=Vector3.Lerp(coinOrigin,Pool+Vector3.up*.29f+(pos-Pool).normalized*2,q)+Vector3.up*(3*q*(1-q));
-                w=.022f;
-            }else if(burst>=0&&burst<1.5f){
+            if(burst>=0&&burst<1.5f){
                 point=starGoal+burst*(d*(1.3f+Cos(i))+Vector3.up*(1.8f+2*Sin(i)-2.45f*burst));
                 w=.041f*(1-burst/1.5f);
             }

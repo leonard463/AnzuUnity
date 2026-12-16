@@ -14,6 +14,23 @@ public partial class Yamate
     };
     Vector3 entry,entryAngles;
     float oldYaw,oldPitch;
+    bool lookAtCamera=true;
+    Quaternion gaze=Quaternion.identity,frozenHead;
+    void ToggleGaze(){
+        lookAtCamera=!lookAtCamera;
+        Say(lookAtCamera?"看向镜头":"自然视线");
+    }
+    void AimHead(float dt){
+        var head=actor.head;
+        Vector3 local=head.InverseTransformDirection((lens.position-head.position).normalized);
+        // The model looks along local -Z. Fade out behind the shoulders to avoid a left/right snap.
+        float turn=Mathf.Atan2(-local.x,-local.z)*Mathf.Rad2Deg;
+        float tilt=Mathf.Asin(Mathf.Clamp(local.y,-1,1))*Mathf.Rad2Deg;
+        float weight=lookAtCamera?Mathf.SmoothStep(1,0,Mathf.InverseLerp(102,157,Mathf.Abs(turn))):0;
+        var target=Quaternion.Euler(Mathf.Clamp(tilt,-29,32)*weight,Mathf.Clamp(turn,-62,62)*weight,0);
+        gaze=Quaternion.Slerp(gaze,target,1-Mathf.Exp(-11*dt));
+        head.localRotation*=gaze;
+    }
     void RotateView(float horizontal,float vertical){
         yaw=Mathf.DeltaAngle(0,yaw+horizontal);
         pitch=Mathf.DeltaAngle(0,pitch+vertical);
@@ -42,12 +59,15 @@ public partial class Yamate
     void TogglePhoto(){
         if(scope)EndLens();
         if(photo){EndLens();return;}
-        photo=true;station=-1;entry=lens.position;
+        photo=true;entry=lens.position;frozenHead=actor.head.localRotation;
         oldPitch=pitch;oldYaw=yaw;zoom=42;CancelBeret(false);Voice("photo");
         entryAngles=new Vector3(pitch,yaw,0);
     }
     void EndLens(){
-        photo=scope=false;station=-1;pitch=oldPitch;yaw=oldYaw;
+        if(photo&&heartDoll.activeSelf)dollExpiry=clock+10;
+        if(frozen)actor.head.localRotation=frozenHead;
+        gaze=Quaternion.identity;
+        photo=scope=false;pitch=oldPitch;yaw=oldYaw;
         actor.gameObject.SetActive(true);Orbit();
     }
     void Reframe(Vector3 p,Vector3 angles){
@@ -57,8 +77,7 @@ public partial class Yamate
     public void Frame(int index)
     {
         if(!photo)TogglePhoto();
-        station=index+(coast?3:0);
-        var s=stations[station];zoom=s.fov;
+        var s=stations[index+(coast?3:0)];zoom=s.fov;
         Reframe(s.eye,Quaternion.LookRotation(s.at-s.eye).eulerAngles);
     }
     public void TestLens(Vector3 eye,Vector3 target,float fov){
@@ -80,23 +99,29 @@ public partial class Yamate
         lens.position=eye;
         if(Down(KeyCode.X))grid=!grid;
         if(Down(KeyCode.L)){
-            station=-1;Reframe(eye,Quaternion.LookRotation(actor.transform.position+Vector3.up*.92f-eye).eulerAngles);
+            Reframe(eye,Quaternion.LookRotation(actor.transform.position+Vector3.up*.92f-eye).eulerAngles);
         }
-        if(Down(KeyCode.R)){station=-1;zoom=42;Reframe(entry,entryAngles);}
-        for(int i=0;i<3;i++)if(Number(i+1))Frame(i);
+        if(Down(KeyCode.R)){zoom=42;Reframe(entry,entryAngles);}
         if(Down(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))Shutter();
+    }
+    // Free compositions count from the approach, the nave or the grove.
+    int Landmark(){
+        if(coast)return -1;
+        for(int i=0;i<3;i++){
+            var s=stations[i];
+            var point=cameraRig.WorldToViewportPoint(s.at);
+            if(Vector3.Distance(lens.position,s.eye)<9&&point.z>0&&point.x>0&&point.x<1&&point.y>0&&point.y<1)return i;
+        }
+        return -1;
     }
     void Shutter(){
         Note("拍下了一张纪念照。","photo");
         string path=Path.Combine(dataRoot,"Photos");Directory.CreateDirectory(path);
         var filename=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png";
         savePicture=true;hud.gameObject.SetActive(false);ScreenCapture.CaptureScreenshot(Path.Combine(path,filename));
-        if(station>=0&&station<3){
-            var s=stations[station];
-            Vector3 at=cameraRig.WorldToViewportPoint(s.at);
-            if(Vector3.Distance(lens.position,s.eye)<6&&at.z>0&&at.x>0&&at.x<1&&at.y>0&&at.y<1){
-                album|=1<<station;PlayerPrefs.SetInt("YamateAlbum",album);PlayerPrefs.Save();
-            }
+        int subject=Landmark();
+        if(subject>=0){
+            album|=1<<subject;PlayerPrefs.SetInt("YamateAlbum",album);PlayerPrefs.Save();
         }
         Invoke(nameof(ShowHud),.08f);
         Say(album==7?"纪念照已集齐 · 树下可读绘本":"照片已保存");

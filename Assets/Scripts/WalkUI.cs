@@ -15,12 +15,11 @@ public partial class Yamate
     readonly KeyCode[] keys={KeyCode.W,KeyCode.S,KeyCode.A,KeyCode.D,KeyCode.Space,KeyCode.LeftShift,KeyCode.C,
         KeyCode.U,KeyCode.B,KeyCode.Y,KeyCode.T,KeyCode.G,KeyCode.F2,KeyCode.Return,KeyCode.Q,KeyCode.E,
         KeyCode.F3,KeyCode.P,KeyCode.R,KeyCode.J,KeyCode.N,KeyCode.K,KeyCode.V,KeyCode.Z,KeyCode.L,KeyCode.X,KeyCode.M,KeyCode.H,KeyCode.I,KeyCode.O,KeyCode.F};
-    readonly string[] actions={"前进","后退","左移","右移","跳跃 / 升高","跑步","滑铲 / 蹲下","互动","坐下","躺下","换装","鞋子","摄影","拍照","上一姿势","下一姿势","开合跳","俯卧撑","复位","望远镜","投币","花雨","海鸥","海报","对准角色","网格","地图","隐藏","说明","设置","全屏"};
+    readonly string[] actions={"前进","后退","左移","右移","跳跃 / 升高","跑步","滑铲 / 蹲下","互动","坐下","躺下","换装","鞋子","摄影","拍照","表情列表","摄影看镜头","开合跳","俯卧撑","复位","望远镜","投币","花雨","海鸥","海报","对准角色","网格","地图","隐藏","说明","设置","全屏"};
     KeyCode[] actual;
     KeyCode Key(KeyCode key)=>actual[Array.IndexOf(keys,key)];
     bool Held(KeyCode key)=>Input.GetKey(Key(key));
     bool Down(KeyCode key)=>Input.GetKeyDown(Key(key));
-    bool Number(int n)=>Input.GetKeyDown(KeyCode.Alpha0+n)||Input.GetKeyDown(KeyCode.Keypad0+n);
     void InitUI(){
         if(Silent)AudioListener.volume=0;
         font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Yu Gothic UI","Arial"},20);
@@ -40,12 +39,13 @@ public partial class Yamate
         music.clip=clip;music.time=times[coast?1:0];music.Play();
     }
     void Voice(string id){if(Silent)return;voice.clip=Resources.Load<AudioClip>("Local/"+id);voice.Play();}
-    const int Walk=0,MapPage=1,Help=2,Config=3,Menu=4,Title=5,SavePage=6,LoadPage=7,Gallery=8,PhotoView=9,History=10;
+    const int Walk=0,MapPage=1,Help=2,Config=3,Menu=4,Title=5,SavePage=6,LoadPage=7,Gallery=8,PhotoView=9,History=10,Expressions=11;
     bool resumeLock,titleMode,secondTab,soundTab;
     int closedFrame=-1;
     RectTransform overlay,dialog;
     void Panels(int id){
         if(panel==Walk&&id!=Walk){resumeLock=locked;Mouse(false);CancelBeret(false);EndChange();}
+        if(panel==Expressions)actor.SampleFrozenFace(mood);
         if(overlay){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
         foreach(var t in localImages)Destroy(t);
         localImages.Clear();
@@ -59,6 +59,7 @@ public partial class Yamate
         window=Box(overlay,"Panel",-640,-360,1280,720,.5f,.5f);
         switch(id){
             case Title:TitleScreen();break;
+            case Expressions:ExpressionMenu();break;
             case Menu:SideMenu();break;
             case SavePage:case LoadPage:Slots();break;
             case Gallery:PhotoAlbum();break;
@@ -72,7 +73,7 @@ public partial class Yamate
         if(dialog){CloseDialog();return;}
         if(panel==Title){AskExit();return;}
         if(panel==PhotoView){Panels(Gallery);return;}
-        if(panel==Menu){Panels(Walk);return;}
+        if(panel is Menu or Expressions){Panels(Walk);return;}
         Panels(titleMode?Title:Menu);
     }
     bool PanelInput(){
@@ -98,6 +99,10 @@ public partial class Yamate
         }
         if(esc||panel!=Walk&&Input.GetMouseButtonDown(1)){
             if(panel==Walk){secondTab=false;Panels(Menu);}else Back();
+            return true;
+        }
+        if(panel==Expressions){
+            if(Down(KeyCode.Q))Panels(Walk);
             return true;
         }
         if(panel==Title){
@@ -171,15 +176,15 @@ public partial class Yamate
         if(!showHud)return;
         reticle.gameObject.SetActive(!hidden&&ready);
         guide.gameObject.SetActive(!hidden&&photo&&grid);
-        bool fortune=wishUntil>clock&&clock-coinAt>.5f;
-        string image=poster?"poster":fortune?"wish"+(wishUntil-clock>2?(int)(clock*9)%wishes.Length:wish):showUntil>clock?"cg"+show:null;
+        bool fortune=wishUntil>clock;
+        string image=poster?"poster":fortune?"wish"+(wishUntil-clock>2?(int)(clock*9)%wishes.Length:wish):null;
         media.gameObject.SetActive(image!=null);
         if(image!=null){
             if(picture!=image){picture=image;media.texture=Resources.Load<Texture2D>("Local/"+image);}
             var size=new Vector2(media.texture.width,media.texture.height);
             float scale=poster?(posterZoom?2:1)*Mathf.Min(1180/size.x,680/size.y):Mathf.Min(398/size.x,305/size.y);
             media.rectTransform.sizeDelta=size*scale;
-            media.rectTransform.anchoredPosition=(poster||fortune?Vector2.zero:new Vector2(-380,167))+new Vector2(-size.x,size.y)*scale*.5f;
+            media.rectTransform.anchoredPosition=new Vector2(-size.x,size.y)*scale*.5f;
         }
         string text=iris.activeSelf||hidden||poster||image!=null||ready?"":clock<toastEnd?toast:Hint();
         if(text!="")message.text=text;
