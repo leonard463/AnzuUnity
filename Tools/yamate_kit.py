@@ -308,6 +308,38 @@ tube('Iron',(0,0,1.465),(0,0,1.563),.204,16)
 tube('Lamp',(0,0,1.556),(0,0,1.985),.146,12)
 tube('Iron',(0,0,1.981),(0,0,2.176),.242,16,.028)
 finish('GardenLamp')
+# The park side of Yamate-dori. Turned iron posts and shorter reflective verge markers.
+for name,k,r,h in [('ParkPost','ParkIron',.056,.782),('Marker','Cast',.039,.703)]:
+    begin()
+    tube(k,(0,0,0),(0,0,.028),r*1.34,24)
+    tube(k,(0,0,.025),(0,0,h),r,24,r*.97)
+    tube(k,(0,0,h-.018),(0,0,h+.004),r*1.09,24)
+    tube('Cast',(0,0,h+.004),(0,0,h+.018),r,24,r*.71)
+    if name=='Marker':
+        for s in (-1,1):
+            tube('StopRed',(0,s*r*.78,h-.06),(0,s*r*1.09,h-.06),.034,20)
+    finish(name,bevel=0)
+from random import Random
+hedge=Random(713)
+begin()
+# 2 m of clipped hedge. Vary the outline and grow sprays along the shoulders and top.
+box('Boxwood',0,0,.391,2.005,.789,.796)
+for i in range(19):
+    x=-.96+i*.107
+    for j in range(17):
+        a=pi*j/16
+        y=.426*cos(a); h=.372+.501*sin(a)
+        if j in (0,16):h=.148
+        r=hedge.uniform(.117,.213)
+        center=Vector((x+hedge.uniform(-.025,.025),y,h+hedge.uniform(-.048,.048)))
+        normal=Vector((0,cos(a),sin(a)))
+        side=Vector((0,-sin(a),cos(a)))
+        points=[center+normal*r*.81,center-normal*r*.61]
+        for q in range(7):
+            theta=2*pi*q/7+hedge.uniform(-.19,.19)
+            points.append(center+r*(Vector((cos(theta)*.82,0,0))+side*sin(theta)))
+        faces(points,[(j,u+2,(u+1)%7+2) for u in range(7) for j in [0,1]],hedge.choice(['Laurel','Boxwood','Lime']))
+finish('ClippedHedge',bevel=0)
 # Compact Japanese horizontal signal heads. Local -Y faces approaching traffic.
 for key,lit in [('SignalMain',0),('SignalSide',2)]:
     begin()

@@ -35,6 +35,21 @@ public partial class Yamate
         yaw=Mathf.DeltaAngle(0,yaw+horizontal);
         pitch=Mathf.DeltaAngle(0,pitch+vertical);
     }
+    // The extra orbit moves only the camera. Drive input always uses the underlying yaw.
+    Vector2 rideOrbit;
+    bool lookingAround;
+    void LookInput(float horizontal,float vertical,bool rightHeld,float dt){
+        if(!Riding||photo||scope){RotateView(horizontal,vertical);return;}
+        lookingAround=rightHeld&&!gettingOff;
+        if(lookingAround){
+            rideOrbit.x=Mathf.DeltaAngle(0,rideOrbit.x+horizontal);
+            rideOrbit.y=Mathf.DeltaAngle(0,rideOrbit.y+vertical);
+        }else{
+            rideOrbit*=Mathf.Exp(-15*dt);
+            if(rideOrbit.sqrMagnitude<.001f)rideOrbit=Vector2.zero;
+            RotateView(horizontal,vertical);
+        }
+    }
     void Orbit()
     {
         if(photo||scope)return;
@@ -42,11 +57,12 @@ public partial class Yamate
         if(activity=="bath")h=1.29f;
         Vector3 target=actor.transform.position+Vector3.up*h;
         target+=Quaternion.Euler(0,yaw,0)*new Vector3(.53f,.38f,0)*reach;
-        var rotation=Quaternion.Euler(pitch,yaw,0);
+        var rotation=Quaternion.Euler(pitch+rideOrbit.y,yaw+rideOrbit.x,0);
         var dir=rotation*Vector3.back;
         float d=Mathf.Lerp(range,2.47f,reach)+(Riding?mountPhase*.971f:0);
         // Slide off the character's centreline when looking straight up.
         float sky=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.25f,.93f,-dir.y));
+        var center=target;
         target+=rotation*Vector3.right*(sky*.94f);
         // Let the boom pass over the gallery rail when leaving the hatch.
         float lift=coast&&Gap(Tower)<3.3f&&!Seated?.68f*Mathf.SmoothStep(0,1,(pos.y-18.76f)/.86f):0;
@@ -55,6 +71,8 @@ public partial class Yamate
         Vector3 eye=pivot+d*dir;
         if(lift>0)rotation*=Quaternion.AngleAxis(Mathf.Atan2(lift*Mathf.Cos(pitch*Mathf.Deg2Rad),d+lift*dir.y)*Mathf.Rad2Deg,Vector3.right);
         eye.y=Mathf.Max(eye.y,actor.transform.position.y+(Seated?.84f:.44f));
+        if(Riding&&(lookingAround||rideOrbit!=Vector2.zero))
+            rotation=Quaternion.FromToRotation(rotation*Vector3.forward,center-eye)*rotation;
         lens.SetPositionAndRotation(eye,rotation);cameraRig.fieldOfView=42;
     }
     void TogglePhoto(){
@@ -62,6 +80,7 @@ public partial class Yamate
         if(photo){EndLens();return;}
         photo=true;entry=lens.position;frozenHead=actor.head.localRotation;
         oldPitch=pitch;oldYaw=yaw;zoom=42;CancelBeret(false);Voice("photo");
+        if(Riding)RotateView(rideOrbit.x,rideOrbit.y);
         entryAngles=new Vector3(pitch,yaw,0);
     }
     void EndLens(){

@@ -54,7 +54,21 @@ public partial class Yamate
         ("23-sprint",false,default,default,38,0),
         ("24-crossing",false,new(-45.81f,1.073f,12.91f),new(-63,.742f,10.427f),55,0)
     };
-    void PreviewRide(bool sprint){
+    static readonly (string name,bool cape,Vector3 eye,Vector3 at,float fov,int light)[] entryViews={
+        ("01-overhead",false,new(-32,56,1),new(-32,0,0),58,0),
+        ("02-arrival",false,new(-60.82f,.86f,11),new(-39,.19f,11),65,0),
+        ("03-bend",false,new(-53.1f,.89f,14.4f),new(-45.93f,.04f,6.45f),60,0),
+        ("04-bank",false,new(-32,2.73f,-17),new(-45,.7f,8),66,0),
+        ("05-crosswalk",false,new(-57.84f,.94f,18.91f),new(-56.92f,.51f,6),67,0),
+        ("06-grove",false,new(-32,7.4f,16),new(-43,.3f,10),71,0),
+        ("07-plaza",false,new(-9,1.04f,4.3f),new(-27,2.64f,6.54f),53,0),
+        ("08-orbit",false,default,default,42,0),
+        ("09-jump",false,default,default,42,0),
+        ("10-path",false,new(-46.98f,1.1f,-15.96f),new(-28,0,-16.5f),62,0),
+        ("11-return",false,new(-47.4f,1.08f,-3),new(-48,0,16),58,0),
+        ("12-lawn",false,new(-17,1,-16.47f),new(-40,-.12f,-16.45f),56,0)
+    };
+    void PreviewRide(bool sprint,bool orbit=false,bool jumpShot=false){
         const float dt=1/60f;
         void Tick(int frames,float forward,bool fast){
             for(int i=0;i<frames&&Riding;i++){clock+=dt;Trot(0,forward,fast,false,dt);AnimatePlayer(dt);}
@@ -63,8 +77,59 @@ public partial class Yamate
         Warp(new(-16.8f,1.437f,-67.7f));CallPig();inside&=!Riding;
         Warp(Residential(-109,-7.892f,-39));yaw=0;actor.uniform=!sprint;actor.Dress();
         Physics.SyncTransforms();CallPig();Tick(52,0,false);
+        float volume=Mathf.Abs(pig.localToWorldMatrix.determinant)/Mathf.Pow(FirstPigSize,3);
+        Debug.Log($"Anzu: ride volume={volume:F5} "+(Mathf.Abs(volume-.5f)<.0001f?"PASS":"FAIL"));
+        bool Aligned(){
+            Orbit();
+            return Vector3.Dot(Vector3.ProjectOnPlane(pig.forward,Vector3.up).normalized,
+                               Vector3.ProjectOnPlane(lens.forward,Vector3.up).normalized)>.9999f;
+        }
+        float startPitch=pitch;
+        LookInput(173,0,false,dt);Tick(1,0,false);
+        bool follows=Aligned();
+        LookInput(19,0,false,dt);Tick(1,0,false);
+        follows&=Aligned()&&Mathf.Abs(Mathf.DeltaAngle(rideHeading,-168))<.01f;
+        RotateView(168,-78-startPitch);Tick(1,0,false);
+        follows&=Aligned()&&Mathf.Abs(rideHeading)<.01f;
+        TogglePhoto();RotateView(65,25);Fly(Vector3.zero,false,dt);
+        bool freePhoto=Mathf.Abs(rideHeading)<.01f&&Mathf.Abs(yaw-65)<.01f;
+        EndLens();RotateView(0,startPitch-pitch);
+        float floor=pos.y;
+        for(int n=0;n<3;n++){
+            Trot(0,0,false,false,dt,true);Tick(17,0,false);
+        }
+        float before=vy;
+        Trot(0,0,false,false,dt,true);AnimatePlayer(dt);
+        bool capped=hops==3&&vy<before&&pos.y>floor+2.65f;
+        if(jumpShot){
+            TestLens(pos+new Vector3(2.82f,-.53f,3.02f),pos+Vector3.up*.81f,42);
+            return;
+        }
+        Tick(90,0,false);
+        bool landed=hops==0&&Mathf.Abs(pos.y-floor)<.115f;
+        Trot(0,0,false,false,dt,true);bool refreshed=hops==1&&vy>5;Tick(66,0,false);
+        Debug.Log($"Anzu: ride jump cap={capped} landed={landed} reset={refreshed} "+(capped&&landed&&refreshed?"PASS":"FAIL"));
+        void Circle(float horizontal,float vertical,bool hold){
+            LookInput(horizontal,vertical,hold,dt);Tick(1,1,false);Orbit();
+        }
+        var start=pos;
+        Circle(93,12,true);Circle(87,0,true);
+        for(int i=0;i<18;i++)Circle(0,0,true);
+        var pivot=actor.transform.position+.88f*Vector3.up;
+        bool centered=Vector3.Dot((pivot-lens.position).normalized,lens.forward)>.9999f;
+        bool straight=pos.z>start.z+.25f&&Mathf.Abs(pos.x-start.x)<.01f&&lens.forward.z<-.9f&&pig.forward.z>.99f;
+        if(orbit)return;
+        Circle(0,0,false);
+        bool returning=lens.forward.z<-.5f&&pig.forward.z>.99f;
+        for(int i=0;i<37;i++)Circle(0,0,false);
+        Debug.Log($"Anzu: ride RMB centered={centered} straight={straight} return={returning} "+(centered&&straight&&returning&&Aligned()&&pig.forward.z>.99f?"PASS":"FAIL"));
         Tick(79,1,false);float normal=rideSpeed;
         Tick(90,1,true);float fastSpeed=rideSpeed;
+        var origin=pos;
+        LookInput(30,0,false,dt);Tick(2,1,true);
+        bool steers=Aligned()&&pos.x-origin.x>.18f;
+        RotateView(-30,0);Tick(1,1,true);
+        Debug.Log("Anzu: ride mouse idle/wrap/pitch="+follows+" sprint="+steers+" free photo="+freePhoto+" "+(follows&&steers&&freePhoto&&Aligned()?"PASS":"FAIL"));
         CallPig();Tick(90,0,false);
         bool ok=inside&&normal>6.4f&&fastSpeed>12.5f&&pos.z> -17&&!Riding&&motor.radius<.22f;
         Debug.Log($"Anzu: ride indoors={inside} normal={normal:F2} sprint={fastSpeed:F2} dismounted={!Riding} {(ok?"PASS":"FAIL")}");
@@ -72,8 +137,9 @@ public partial class Yamate
         CallPig();Tick(333,1,true);
         bool climbed=pos.x> -78&&pos.y> -1.17f;
         for(int i=0;i<55;i++)Trot(-1,0,false,true,dt);
-        bool halted=Mathf.Abs(rideSpeed)<.001f&&Mathf.Abs(rideHeading-90)>15;
-        Tick(40,-1,false);bool backing=rideSpeed< -2;
+        bool halted=Mathf.Abs(rideSpeed)<.001f&&Mathf.Abs(rideHeading-90)>15&&Aligned();
+        RotateView(-11,0);Tick(40,-1,false);
+        bool backing=rideSpeed< -2&&Aligned()&&Vector3.Dot(speed,pig.forward)<0;
         CallPig();Tick(80,0,false);
         Debug.Log("Anzu: ride uphill "+pos+" brake/turn/reverse "+(climbed&&halted&&backing&&!Riding?"PASS":"FAIL"));
         Warp(Residential(-109,-7.892f,-49));yaw=0;Physics.SyncTransforms();
@@ -81,8 +147,8 @@ public partial class Yamate
         if(sprint)Tick(82,1,true);
         string J(int i)=>pig.InverseTransformPoint(actor.joints[i].position).ToString("F3");
         Debug.Log($"Anzu: rider thigh {J(9)} knee {J(10)} foot {J(11)} toe {J(12)} wrist {J(237)}");
-        var focus=pig.position+Vector3.up*1.036f;
-        TestLens(focus+(sprint?new Vector3(-3.893f,.24f,1.136f):new Vector3(2.49f,.27f,3.55f)),focus,35);
+        var focus=pig.position+Vector3.up*.925f;
+        TestLens(focus+(sprint?new Vector3(-3.47f,.28f,1.21f):new Vector3(2.14f,.32f,3.24f)),focus,35);
     }
     void ReviewLight(int preset){
         daylight=preset%3;Sky(preset==3);
@@ -90,10 +156,11 @@ public partial class Yamate
     IEnumerator Survey(string pass){
         var views=pass.StartsWith("home")||pass.StartsWith("motion")?rooms:surroundings;
         if(pass.StartsWith("ride"))views=rideViews;
+        if(pass.StartsWith("entry"))views=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(entryViews,rideViews));
         if(pass.StartsWith("home"))views=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(rooms,rideViews));
         if(pass=="profile")views=new[]{surroundings[0],surroundings[3],rooms[0],rooms[2],rooms[3],rooms[4],rooms[10],surroundings[7],surroundings[9],rooms[15]};
         int rows=(views.Length+3)/4;
-        if(pass.StartsWith("home")||pass=="road")HouseWalk();
+        if(pass.StartsWith("home")||pass.StartsWith("entry")||pass=="road")HouseWalk();
         bool profileRun=pass=="profile";
         var dir=Path.Combine(Path.GetDirectoryName(Application.consoleLogPath),"Review",pass);
         Directory.CreateDirectory(dir);
@@ -112,6 +179,8 @@ public partial class Yamate
             for(int i=0;i<views.Length;i++){
                 var s=views[i];bool animation=pass.StartsWith("motion");Home(!animation&&s.cape);ReviewLight(animation?0:s.light);
                 if(pass.StartsWith("motion"))ReviewRest(i);
+                else if(s.name=="08-orbit")PreviewRide(false,true);
+                else if(s.name=="09-jump")PreviewRide(true,false,true);
                 else if(s.name is "22-pig" or "23-sprint")PreviewRide(s.name=="23-sprint");
                 else{actor.gameObject.SetActive(profileRun);TestLens(s.eye,s.at,s.fov);}
                 for(int j=0;j<(profileRun?30:16);j++){

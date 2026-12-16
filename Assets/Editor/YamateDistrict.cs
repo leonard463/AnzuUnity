@@ -34,6 +34,13 @@ public static partial class YamateImport
                 FinishScan(mat,map);
             }
             if(k=="Lamp")mat.SetColor("_EmissiveColor",new Color(7600,5600,3300));
+            if(k=="ParkWalk")mat.SetColor("_BaseColor",new Color(1.33f,1.012f,.82f));
+            if(k is "Parking" or "HarbourPark"){
+                var sign=Texture(k);
+                mat.SetTexture("_BaseColorMap",sign);
+                mat.SetTexture("_EmissiveColorMap",sign);
+                mat.SetColor("_EmissiveColor",Color.white*(k=="Parking"?3100:1250));
+            }
             HDMaterial.ValidateMaterial(mat);palette[k]=mat;AssetDatabase.CreateAsset(mat,Out+"M_"+k+".mat");
         }
         Paint("Concrete","e7e5dc","concrete_wall_005");Paint("Asphalt","eeeeed","asphalt_02",size:.73f);
@@ -84,6 +91,12 @@ public static partial class YamateImport
         Paint("InnerEar","ff9da9");Paint("RoseRim","c26672");Paint("BlushSpot","ff8a98");
         Paint("BerryEye","401d37","",.638f);Paint("EyeRim","642a44");Paint("Nostril","873745");
         Paint("Hoof","915467","",.312f);Paint("Glint","fffbfe");
+        Paint("CrownGold","ffb620","",.57f,.32f);Paint("CrownTrim","ffe278","",.69f,.51f);
+        Paint("ParkIron","25252b","",.35f,.286f);
+        Paint("ParkWalk","d6af98","gravel_concrete_03",.31f,size:.76f);
+        Paint("Granite","ded6bd","concrete_wall_005",.32f,size:1.16f);
+        Paint("Coping","c6b29c","gravel_concrete_03",.28f,size:.91f);
+        Paint("Ruby","ee1751","",.76f);Paint("Sapphire","14bcec","",.76f);
         palette["Glint"].SetColor("_EmissiveColor",new Color(10400,10400,10400));
         Paint("Go","28bd87");Paint("StopRed","e83528");
         palette["Go"].SetColor("_EmissiveColor",new Color(440,12800,6900));
@@ -189,19 +202,19 @@ public static partial class YamateImport
         const float cross=-59.4f,crest=-49-Yamate.ParkRoadLength;
         Box("Lawn",(-49+crest)/2,-6.555f,-22,Yamate.ParkRoadLength,11.12f,139,true);
         Box("Asphalt",cross,top-.092f,-22,6.82f,.184f,139,true);
-        Box("Asphalt",(-49+crest)/2,top-.096f,hub,Yamate.ParkRoadLength,.182f,4.58f,true);
+        Box("Asphalt",(cross+crest)/2,top-.096f,hub,cross-crest,.182f,4.58f,true);
         // Crosswalks and short stop bars. Leave the four corners flush to the roadway.
         for(int sign=-1;sign<=1;sign+=2){
             float edge=cross+sign*3.412f;
             float end=sign<0?crest:-49;
             float span=Abs(edge-end),mid=(edge+end)/2;
-            for(int j=0;j<6;j++)
+            if(sign<0)for(int j=0;j<6;j++)
                 Box("White",cross+sign*5.066f,top+.004f,hub-1.778f+j*.711f,2.12f,.01f,.339f);
             for(int j=0;j<9;j++)
                 Box("White",cross-2.779f+j*.694f,top+.007f,hub+sign*4.109f,.33f,.014f,2.206f);
-            Box("White",cross+sign*6.94f,top+.004f,hub-sign*1.084f,.274f,.012f,2.006f);
+            if(sign<0)Box("White",cross+sign*6.94f,top+.004f,hub-sign*1.084f,.274f,.012f,2.006f);
             Box("White",cross-sign*1.53f,top+.006f,hub+sign*5.989f,2.956f,.014f,.241f);
-            foreach(int side in new[]{-1,1}){
+            if(sign<0)foreach(int side in new[]{-1,1}){
                 float z=hub+side*3.281f;
                 Box("Paving",mid,top-.034f,z,span,.278f,1.97f,true);
                 Box("White",mid,top+.002f,hub+side*2.109f,span,.012f,.112f);
@@ -216,10 +229,11 @@ public static partial class YamateImport
             float centre=hub+sign*(4.264f+len*.5f);
             for(int side=-1;side<=1;side+=2){
                 float x=cross+side*3.496f;
-                Box("Path",x+side*.859f,top-.061f,centre,1.889f,.331f,len,true);
-                Box("Concrete",x,top+.061f,centre,.147f,.151f,len,true);
+                float recess=side==1?5.736f:0;
+                Box("Path",x+side*.859f,top-.061f,centre+sign*recess*.5f,1.889f,.331f,len-recess,true);
+                Box("Concrete",x,top+.061f,centre+sign*recess*.5f,.147f,.151f,len-recess,true);
                 Box("White",cross+side*3.172f,top+.007f,centre,.133f,.011f,len);
-                for(int i=0;i<3;i++){
+                if(side<0)for(int i=0;i<3;i++){
                     float z=hub+sign*(10.48f+5.423f*i);
                     Box("Iron",x+side*.142f,top+.49f,z,.083f,.849f,.091f,true);
                     if(i<2)for(int j=0;j<2;j++)
@@ -229,29 +243,129 @@ public static partial class YamateImport
             for(float d=8.91f;d<Abs(stop-hub)-1.49f;d+=6.08f)
                 Box("White",cross,top+.009f,hub+sign*d,.115f,.012f,3.016f);
             float sx=cross-sign*3.88f;
-            Place("SignalMain",new(sx,top+.115f,hub-3.19f*sign),sign==1?0:180);
-            Place("SignalSide",new(sx,top+.115f,hub+3.19f*sign),sign==1?90:-90);
-            foreach(int side in new[]{-1,1})Box("Iron",sx,top+1.02f,hub+3.19f*side,.169f,1.892f,.169f,true);
+            float pole=sign==1?3.19f:6.03f;
+            Place("SignalMain",new(sx,top+.115f,hub-pole*sign),sign==1?0:180);
+            Place("SignalSide",new(sx,top+.115f,hub+pole*sign),sign==1?90:-90);
+            foreach(int side in new[]{-1,1})Box("Iron",sx,top+1.02f,hub+pole*side,.169f,1.892f,.169f,true);
         }
         Place("RoadMirror",new(-65.925f,top+.11f,14.848f),128);
-        Place("Bike",new(-52.48f,top+.111f,14.599f),0);
-        Place("Planter",new(-51.167f,top+.11f,14.542f),0);
-        Place("Planter",new(-51.167f,top+.11f,7.391f),0);
-        Place("GardenLamp",new(-50.02f,top+.108f,8.091f));
-        Place("GardenLamp",new(-50.02f,top+.108f,14.107f));
+        Place("Bike",new(-52.64f,top+.08f,19.291f),0);
         for(int j=0;j<4;j++){
             float z=1.21f-12.063f*j;
             Box("Concrete",-69.843f,top-.556f,z,10.12f,1.179f,11.97f,true);
             Place(plans[(4+j)%6],new(-70.12f,top+.034f,z),90,true,1+j);
         }
         Place("Cafe",new(-70.125f,top-.087f,21.485f),90,true,2);
+        Place("Vending",new(-65.37f,top+.038f,3.686f),90);
+        Place("Vending",new(-65.37f,top+.038f,2.336f),90);
+        Place("Utility",new(-63.79f,top+.106f,1.427f),0);
+        Place("Utility",new(-63.79f,top+.106f,-15.573f),0);
+        for(int k=-1;k<=1;k++)Wire(town,palette["Iron"],new(-63.79f+k*.937f,top+9.429f,-15.573f),17,.492f+.067f*k);
         Box("Path",-70.168f,top-.231f,21.48f,9.593f,.308f,11.39f,true);
-        Box("Wall",-50.202f,top+.258f,-25.034f,.284f,1.12f,62.246f,true);
-        Box("Stone",-50.205f,top+.858f,-25.033f,.326f,.088f,62.268f);
-        for(int k=0;k<12;k++)Box("Stone",-50.205f,top+.522f,5.863f-k*5.531f,.421f,1.401f,.42f);
+        Box("Wall",-50.202f,top+.258f,-27.54f,.284f,1.12f,57.24f,true);
+        Box("Stone",-50.205f,top+.858f,-27.54f,.326f,.088f,57.26f);
+        for(int k=0;k<11;k++)Box("Stone",-50.205f,top+.522f,.91f-k*5.694f,.421f,1.401f,.42f);
         Box("Verge",-39,-1.579f,-22,20,1.23f,139,true);
         Box("Verge",-21,-1.568f,44,40,1.18f,25,true);
-        Box("Path",-40.5f,top-.106f,hub,17,.21f,5.21f,true);
+        // The gate opens into a pedestrian forecourt. The flower border stays intact.
+        const float gate=-47.38f,back=-16.45f;
+        Box("Path",-55.14f,top-.047f,hub,1.764f,.218f,20,true);
+        Box("ParkWalk",-49.78f,top-.041f,hub,8.98f,.222f,18.58f,true);
+        Box("Granite",-55.936f,top+.014f,hub,.136f,.08f,20);
+        for(int i=0;i<5;i++)
+            Box("Granite",-49.78f,top+.072f,hub+(i-2)*3.65f,8.977f,.012f,.164f);
+        for(int j=0;j<60;j++){
+            float z=1.16f+j*.333f;
+            Box("Gold",-55.19f,top+.068f,z,.333f,.018f,.326f);
+            if(Abs(Abs(z-hub)-4.11f)<.49f)Box("Gold",-55.645f,top+.067f,z,.564f,.018f,.326f);
+        }
+        void Post(string key,float x,float z){
+            var post=Place(key,new(x,top+.062f,z));
+            var c=post.gameObject.AddComponent<CapsuleCollider>();
+            c.radius=.059f;c.height=.784f;c.center=Vector3.up*.392f;
+        }
+        for(int s=-1;s<=1;s+=2){
+            foreach(float d in new[]{1.15f,2.65f,5.31f,6.61f,7.91f,9.21f})
+                Post("ParkPost",-54.254f,hub+s*d);
+            foreach(float d in new[]{.63f,1.78f,2.93f,7.45f,8.65f})
+                Post("Marker",-55.81f,hub+s*d);
+        }
+        Place("Drain",new(-55.54f,top+.046f,7.94f));
+        Box("Verge",-35.24f,-.941f,24.4f,20,.163f,39.45f,true);
+        Box("Verge",-47.84f,-.968f,33.92f,12.75f,.194f,27.18f,true);
+        void HedgeRow(float x,float z,int count,bool across){
+            float dx=across?1:0,dz=1-dx;
+            for(int i=0;i<count;i++){
+                float u=x+dx*2*i,v=z+dz*2*i;
+                Box("Coping",u,top+.167f,v,1.38f+dx*.615f,.605f,1.38f+dz*.615f,true);
+                Box("Granite",u,top+.483f,v,1.46f+dx*.539f,.076f,1.46f+dz*.539f);
+                Place("ClippedHedge",new(u,top+.502f,v),across?0:90);
+            }
+        }
+        HedgeRow(-44.58f,5.79f,8,false);
+        HedgeRow(-53.18f,20.98f,4,true);
+        HedgeRow(-53.18f,1.02f,2,true);
+        Place("GardenLamp",new(-45.99f,top+.076f,18.321f));
+        Place("GardenLamp",new(-49.89f,top+.076f,2.386f));
+        // Wrap the footpath around the back of the hall and meet the existing church walk.
+        var path=new List<Vector3>{new(gate,top+.069f,1.71f)};
+        for(int j=0;j<=18;j++){
+            float a=j*PI/36;
+            path.Add(new(gate+4.4f*(1-Cos(a)),top+.069f,back+4.4f*(1-Sin(a))));
+        }
+        path.Add(new(-19.246f,top+.069f,back));path.Add(new(-17.03f,top-.015f,back));
+        var vv=new List<Vector3>();var tt=new List<int>();
+        for(int i=0;i<path.Count;i++){
+            var side=i==0?Vector3.right:i>=19?Vector3.forward:
+                new Vector3(Cos((i-1)*PI/36),0,Sin((i-1)*PI/36));
+            foreach(float t in new[]{-1.775f,1.775f})vv.Add(path[i]+side*t);
+            if(i==0)continue;
+            int k=i*2;tt.AddRange(new[]{k-2,k-1,k,k,k-1,k+1});
+            for(int s=-1;s<=1;s+=2){
+                var a=vv[k-2+(s+1)/2];var b=vv[k+(s+1)/2];
+                var rot=Quaternion.LookRotation(b-a);
+                batches["Granite"].Add(new CombineInstance{mesh=cube,transform=Matrix4x4.TRS(
+                    (a+b)*.5f-Vector3.up*.098f,rot,new(.138f,.204f,(a-b).magnitude+.016f))});
+            }
+        }
+        var ribbon=new Mesh{name="Museum walk",vertices=vv.ToArray(),triangles=tt.ToArray()};
+        ribbon.RecalculateNormals();
+        AssetDatabase.CreateAsset(ribbon,Out+"MuseumWalk.asset");
+        batches["ParkWalk"].Add(new CombineInstance{mesh=ribbon,transform=Matrix4x4.identity});
+        Child("Museum walk",town).AddComponent<MeshCollider>().sharedMesh=ribbon;
+        foreach(float z in new[]{-2.9f,-10.95f})Place("GardenLamp",new(-49.554f,top-.085f,z));
+        foreach(float x in new[]{-41.25f,-29.58f})Place("GardenLamp",new(x,top-.052f,back-2.1f));
+        var plaque=Child("Harbour View Park",town);
+        var board=new Mesh{name="Entry plaque"};
+        board.vertices=new Vector3[]{new(0,-.324f,-1.728f),new(0,-.324f,1.728f),new(0,.324f,1.728f),new(0,.324f,-1.728f)};
+        board.uv=new Vector2[]{new(1,0),new(0,0),new(0,1),new(1,1)};
+        board.triangles=new[]{0,1,2,0,2,3};board.RecalculateNormals();board.RecalculateTangents();
+        AssetDatabase.CreateAsset(board,Out+"HarbourPlate.asset");
+        plaque.transform.localPosition=new(-45.673f,top+.951f,hub);
+        plaque.AddComponent<MeshFilter>().sharedMesh=board;
+        Paint("HarbourPark","ffffff","",.36f);
+        plaque.AddComponent<MeshRenderer>().sharedMaterial=palette["HarbourPark"];
+        Box("Brass",-45.604f,top+.951f,hub,.126f,.69f,3.5f,true);
+        foreach(int s in new[]{-1,1})Box("ParkIron",-45.58f,top+.55f,hub+1.26f*s,.11f,1.11f,.117f);
+        // The two public faces of the hall are already part of the fountain garden.
+        // Finish only the elevations that face the new path.
+        void HallWindow(bool rear,float u,float h){
+            void Trim(string key,float along,float height,float depth,float width,float tall,float thick){
+                if(rear)Box(key,-44.3f-depth,h+height,u+along,thick,tall,width);
+                else Box(key,u+along,h+height,-13.4f-depth,width,tall,thick);
+            }
+            Trim("Bole",0,0,.046f,1.46f,1.83f,.116f);
+            Trim("Glass",0,0,.114f,1.269f,1.602f,.036f);
+            foreach(var k in new[]{-.64f,0,.64f})Trim("ParkIron",k,0,.144f,.044f,1.643f,.062f);
+            foreach(var k in new[]{-.81f,.267f,.81f})Trim("ParkIron",0,k,.149f,1.32f,.058f,.065f);
+            Trim("Granite",0,-.962f,.106f,1.58f,.124f,.284f);
+            Trim("Cast",0,.971f,.107f,1.526f,.081f,.228f);
+        }
+        foreach(float h in new[]{1.061f,4.055f}){
+            for(int i=0;i<5;i++)HallWindow(true,-11.41f+3.515f*i,h);
+            foreach(float x in new[]{-42.49f,-39.11f})HallWindow(false,x,h);
+        }
+        foreach(float z in new[]{-13.16f,4.32f})Box("Cast",-44.432f,2.43f,z,.108f,6.192f,.109f);
         Flush("Park crossing");town=streets;
         Rise("Lawn",-94,-49,-22,-.192f,1.24f,139,true);
         Rise("Verge",-104,-94,28.1f,-.192f,1.24f,38.8f,true);
@@ -361,11 +475,7 @@ public static partial class YamateImport
         AssetDatabase.CreateAsset(face,Out+"ParkingFace.asset");
         print.AddComponent<MeshFilter>().sharedMesh=face;
         Paint("Parking","ffffff","",.264f);
-        var tariff=palette["Parking"];
-        var tex=Texture("Parking");tariff.SetTexture("_BaseColorMap",tex);
-        tariff.SetTexture("_EmissiveColorMap",tex);tariff.SetColor("_EmissiveColor",Color.white*3100);
-        HDMaterial.ValidateMaterial(tariff);EditorUtility.SetDirty(tariff);
-        print.AddComponent<MeshRenderer>().sharedMaterial=tariff;
+        print.AddComponent<MeshRenderer>().sharedMaterial=palette["Parking"];
         Detail("Compact",town,new(-100.2f,road+.188f,3.66f),180);
         var car=Detail("Compact",town,new(-97.92f,road+.188f,3.734f),180);
         car.sharedMaterials=car.sharedMaterials.Select(m=>m==palette["Enamel"]?palette["Pine"]:m).ToArray();
@@ -381,9 +491,7 @@ public static partial class YamateImport
         }
         for(int i=0;i<5;i++)Place("Planter",new(-98.313f+1.304f*i,Incline(-98.313f+1.304f*i)+.123f,14.138f),0);
         Place("Bike",new(-112.667f,road+.047f,4.481f),0);
-        Place("GardenLamp",new(-46.415f,top,8.697f));
         Place("Villa",new(-90.448f,Incline(-90.448f),-9.53f),-90,true,2);
-        Place("GardenLamp",new(-46.415f,top,13.307f));
         for(int j=0;j<5;j++){
             float z=6-j*17;
             if(j<4&&j!=1)Place(plans[(j+2)%5],new(-121.65f,road-.06f,22.23f-j*13.08f),90,true,j);
@@ -443,7 +551,7 @@ public static partial class YamateImport
         }
         town=approach;
         for(int j=0;j<17;j++){
-            float z=4.133f-j*5.461f;
+            float z=.086f-j*5.461f;
             Plant("Sapling",-51.378f,-1.132f,z,.227f+R()*.164f);
             for(int i=0;i<4;i++)Plant("Fern",-51.254f-R()*1.272f,-1.047f,z-R()*5.14f,2.211f+R()*2.475f);
         }
@@ -510,6 +618,22 @@ public static partial class YamateImport
         for(int i=0;i<13;i++){
             float x=-142+R()*21;
             Plant("Sapling",x,lawn-.133f,-60+R()*1.348f,.267f+R()*.203f);
+        }
+        // Behind the entrance the lawn and tree belt frame the brick hall, without cutting the cherry garden.
+        town=approach;
+        foreach(var spot in new[]{new Vector2(-42.3f,9.4f),new(-39.7f,17.6f),new(-42,20.8f),new(-48.6f,24.3f),
+            new(-52.2f,31),new(-35.5f,23.78f),new(-31.6f,21.5f),new(-25.76f,28.42f),new(-44,30.72f),
+            new(-35.4f,34.14f),new(-39.64f,41),new(-46.35f,-20.54f),new(-41.67f,-24.38f)}){
+            float size=.29f+.21f*R();
+            Plant("Sapling",spot.x,-1.04f,spot.y,size);
+            var trunk=Child("Park trunk",town).AddComponent<CapsuleCollider>();
+            trunk.transform.localPosition=new(spot.x,.6f,spot.y);trunk.height=3;trunk.radius=.48f*size;
+            for(int j=0;j<6;j++)Plant("Fern",spot.x+(R()-.5f)*3.22f,-.94f,spot.y+(R()-.5f)*3.57f,2+2.65f*R());
+        }
+        for(int i=0;i<12;i++)Plant("Fern",-43.49f+R(),-.96f,6.11f+i*1.289f,2.12f+2.52f*R());
+        for(int j=0;j<8;j++){
+            Plant("Sapling",-66.32f-R()*2.28f,-1.06f,-42.31f-5.6f*j,.39f+R()*.29f);
+            Plant("Sapling",-67.9f-R()*1.16f,-1.06f,29.43f+2.19f*j,.29f+R()*.19f);
         }
         streets.localPosition=Vector3.left*Yamate.ParkRoadLength;
 

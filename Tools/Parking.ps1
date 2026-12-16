@@ -47,3 +47,18 @@ $g.Dispose()
 $image.Dispose()
 $pen.Dispose()
 foreach($brush in $ink,$red,$white,$blue){$brush.Dispose()}
+
+$image=[Drawing.Bitmap]::new(2048,384)
+$g=[Drawing.Graphics]::FromImage($image)
+$g.SmoothingMode=[Drawing.Drawing2D.SmoothingMode]::AntiAlias
+$g.Clear([Drawing.ColorTranslator]::FromHtml('#27473e'))
+$ivory=New-SignBrush '#fff4cc'
+$pen=[Drawing.Pen]::new($ivory,5)
+$g.DrawRectangle($pen,20,20,2008,344)
+Add-SignLine '港の見える丘公園' $ivory 142 62 1764 165
+Add-SignLine 'H A R B O R   V I E W   P A R K' $ivory 379 266 1290 51
+$image.Save("$PSScriptRoot/../Assets/Resources/Local/HarbourPark.png",[Drawing.Imaging.ImageFormat]::Png)
+$ivory.Dispose()
+$pen.Dispose()
+$g.Dispose()
+$image.Dispose()

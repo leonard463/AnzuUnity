@@ -172,7 +172,7 @@ public partial class Yamate : MonoBehaviour
         float dt=Time.deltaTime;
         clock+=dt;
         if(locked){
-            RotateView(Input.GetAxisRaw("Mouse X")*2.25f,-Input.GetAxisRaw("Mouse Y")*2.1f);
+            LookInput(Input.GetAxisRaw("Mouse X")*2.25f,-Input.GetAxisRaw("Mouse Y")*2.1f,Input.GetMouseButton(1),dt);
         }
         var wish=Direction();
         bool run=Held(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
@@ -184,12 +184,15 @@ public partial class Yamate : MonoBehaviour
             if(Riding){
                 var drive=Quaternion.Euler(0,-yaw,0)*wish;
                 Trot(Mathf.Abs(drive.x)<.1f?0:Mathf.Sign(drive.x),Mathf.Abs(drive.z)<.1f?0:Mathf.Sign(drive.z),
-                    run,Held(KeyCode.Space),dt);
+                    run,Held(KeyCode.C),dt,Down(KeyCode.Space));
             }else if(!scope)Step(wish,run,Held(KeyCode.C),Down(KeyCode.Space),Down(KeyCode.C),dt);
-            Orbit();
-            if(!scope&&!Riding)BeretInput(Input.GetMouseButton(1),Input.GetMouseButtonDown(0));
+            if(!scope&&!Riding){
+                Orbit();
+                BeretInput(Input.GetMouseButton(1),Input.GetMouseButtonDown(0));
+            }
         }
         AnimatePlayer(dt);
+        if(Riding)Orbit();
         Effects(dt);Breeze(clock);RefreshHud(dt);
     }
 }

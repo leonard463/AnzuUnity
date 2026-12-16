@@ -104,11 +104,12 @@ public partial class Yamate
             K(KeyCode.F3)+" / "+K(KeyCode.P)+"   开合跳 / 俯卧撑",K(KeyCode.N)+"   户外骑猪或下地，池边投币",
             K(KeyCode.K)+" / "+K(KeyCode.V)+"   花雨 / 海鸥",K(KeyCode.R)+" / "+K(KeyCode.J)+"   复位 / 望远镜"};
         string[] right={
-            "按住右键取帽，松开抛出",K(KeyCode.Z)+"  海报，骑猪按 "+K(KeyCode.LeftShift)+" 冲刺，空格刹车","抛向路灯或灯塔可切换昼夜","抛向喷泉可看纪念图",
+            "骑猪跟随镜头，按住右键环视",K(KeyCode.LeftShift)+" 冲刺，"+K(KeyCode.Space)+" 三段跳，"+K(KeyCode.C)+" 刹车",
+            "按住右键取帽，松开抛向喷泉看纪念图","抛向路灯或灯塔可切换昼夜",
             K(KeyCode.F2)+"   摄影，"+K(KeyCode.Return)+"   保存照片",K(KeyCode.E)+"   切换看镜头，滚轮变焦",
             K(KeyCode.Space)+" / "+K(KeyCode.C)+"   升降，"+K(KeyCode.R)+"  恢复机位",
             K(KeyCode.L)+" / "+K(KeyCode.X)+"   对准人物 / 九宫格","拍教堂外景、祭坛和树，解锁绘本",
-            K(KeyCode.M)+" / "+K(KeyCode.O)+"   地图 / 设置",K(KeyCode.H)+" / "+K(KeyCode.F)+"   隐藏提示 / 全屏",K(KeyCode.I)+"   打开或关闭操作说明"};
+            K(KeyCode.M)+" / "+K(KeyCode.O)+"   地图 / 设置",K(KeyCode.H)+" / "+K(KeyCode.F)+"   隐藏提示 / 全屏",K(KeyCode.I)+"   操作说明，"+K(KeyCode.Z)+"   查看海报"};
         for(int i=0;i<left.Length;i++){
             Label(window,left[i],39,88+i*37,315,34,16,Ink);
             Label(window,right[i],363,88+i*37,315,34,16,Ink);
@@ -128,9 +129,11 @@ public partial class Yamate
             Bar(area,42,152,502,2,Gold);
             Pin(Return,"回程门");Pin(new Vector3(0,0,30),"心形框");Pin(Tower,"爪木埼灯台");
         }else{
-            Bar(area,83,69,372,2,Gold);Bar(area,82,69,2,182,Gold);
+            Bar(area,114,69,341,2,Gold);Bar(area,215,69,2,49,Gold);
+            Bar(area,83,115,134,2,Gold);Bar(area,82,115,2,136,Gold);
             Bar(area,83,249,256,2,Gold);Bar(area,338,249,2,50,Gold);
             Bar(area,34,134,146,2,Gold);Pin(new(-59.4f,0,11),"公园前路口");
+            Label(area,"红砖楼后园路",163,115,142,24,14,Ink);
             Pin(Residential(-109,0,11),"石川町邮局");Pin(Residential(-128,0,-42),"鹰仓家");
             Label(area,"沿坡回公园",94,185,129,27,15,Ink);
             Pin(Pool,"樱花喷泉");Pin(Tree,"绘本树");Pin(Gate,"传送门");

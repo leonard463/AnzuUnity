@@ -7,8 +7,11 @@ public partial class Yamate
         Home(false);Physics.SyncTransforms();
         const float dt=1f/60;
         var path=new (string label,Vector3 p)[]{
-            ("park",new(-33,-.84f,11)),("promenade",new(-49,-.8f,11)),
-            ("crosswalk",new(-54.38f,-.8f,11)),("junction",new(-59.4f,-.8f,11)),
+            ("fountain",new(-16.8f,-.84f,-2)),("garden",new(-16.8f,-.84f,-10)),
+            ("church walk",new(-17.05f,-.81f,-16.45f)),("behind hall",new(-42.98f,-.73f,-16.45f)),
+            ("curve",new(-46.09f,-.73f,-15.16f)),("avenue",new(-47.38f,-.73f,-12.05f)),
+            ("entry",new(-47.38f,-.73f,6.89f)),("posts",new(-54.3f,-.74f,6.89f)),
+            ("crosswalk",new(-59.4f,-.8f,6.89f)),("junction",new(-59.4f,-.8f,11)),
             ("north arm",new(-59.4f,-.8f,28)),("south arm",new(-59.4f,-.8f,-3)),
             ("intersection",new(-59.4f,-.8f,11)),("downhill",Residential(-49,-.8f,11)),
             ("post office",Residential(-109,-7.92f,11)),("gate",Residential(-109,-7.92f,-42)),
@@ -47,6 +50,21 @@ public partial class Yamate
             }else hits++;
         }
         Debug.Log($"Anzu: walk {hits} reached, {miss} missed");
+        Home(false);Warp(path[0].p);Physics.SyncTransforms();CallPig();
+        int gates=0;
+        for(int i=0;i<45&&Riding;i++)Trot(0,0,false,false,dt);
+        for(int i=1;i<=9&&Riding;i++){
+            var p=path[i].p;
+            for(int j=0;j<340&&Gap(p)>.15f;j++){
+                var dir=p-pos;
+                yaw=Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg;
+                Trot(0,1,false,false,dt);
+            }
+            if(Gap(p)>.15f){Debug.Log("Anzu: ride blocked at "+pos+" toward "+path[i].label);break;}
+            gates++;
+        }
+        Debug.Log($"Anzu: ride entry waypoints {gates}/9 "+(gates==9?"PASS":"FAIL"));
+        ReleasePig();
         Warp(At(9.43f,.041f,12.51f));Visit();
         for(int i=0;i<57;i++)Step(Vector3.zero,false,false,false,false,dt);
         var cover=lid;bool partial=Opening>.05f&&Opening<.95f&&cover;

@@ -24,7 +24,14 @@ try{
   GlobalFonts.registerFromPath(path.join(process.env.SystemRoot,'Fonts','msyh.ttc'),'Yu Mincho');
   run(scripts[2],'three');
   run(scripts[3],'database');
-  run(scripts[4].split('boot().catch')[0],'scene');
+  // Reserve the rear walk beside the brick hall before growing the branches.
+  // Garden coordinates use -X, -Z relative to the fountain. Keep the original ring of cherries.
+  const stage=scripts[4].split('boot().catch')[0]
+    .replace('function tallTree(x,y,h,r,hero=false){',
+      '$& if(x>2 && x<31 && y>16 && y<23.85) y=24.1+(y-16)*.67;')
+    .replace('function shrub(x,y,s){',
+      '$& if(x>2 && x<31 && y>15.7 && y<23+1.22*s) y=23+1.16*s+(y-15.7)*.39;');
+  run(stage,'scene');
   run(String.raw`
     buf=unzip(payload);
     for (const name of Object.keys(files)) {textures[name]=new T.Texture();textures[name].name=name}

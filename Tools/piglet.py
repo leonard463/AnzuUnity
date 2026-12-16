@@ -75,6 +75,46 @@ def piglet(begin,finish,faces):
         surface('InnerEar',[(s*.426,.574,.916,.022,.019),(s*.394,.567,.946,.067,.035),
                 (s*.353,.546,1.01,.096,.045),(s*.365,.528,1.067,.068,.032),
                 (s*.409,.511,1.094,.017,.019)],20)
+    # A hollow five-point crown seated on the sloping forehead, in the head's own mesh.
+    def crown():
+        origin=Vector((0,.481,1.012))
+        slope=Matrix.Rotation(-.205,3,'X')
+        def place(a,r,h):
+            return origin+slope@Vector((r*sin(a),r*cos(a),h))
+        def band(key,profile):
+            verts=[];quads=[]
+            n=80
+            for i in range(n):
+                a=2*pi*i/n
+                k=round(5*i/n)
+                point=(1-2*abs(5*i/n-k))**1.62
+                height=(.153 if k%5==0 else .116)*point
+                verts.extend(place(a,r,h) for r,h in profile(point,height))
+            m=len(verts)//n
+            for i in range(n):
+                x=i*m;y=(i+1)%n*m
+                for j in range(m):
+                    z=(j+1)%m
+                    quads.append((x+j,y+j,y+z,x+z))
+            faces(verts,quads,key)
+        def rim(p,h):
+            r=.135+.043*p
+            return [(.113,-.016),(.124,-.014),(.129,.017),(.132,.084),
+                    (r,.101+h),(r-.002,.105+h),(r-.01,.105+h),
+                    (r-.013,.101+h),(.119,.084),(.113,.016)]
+        band('CrownGold',rim)
+        for h,r in [(.028,.129),(.081,.132)]:
+            band('CrownTrim',lambda p,t:[(r+.009*cos(i*pi/4),h+.009*sin(i*pi/4)) for i in range(8)])
+        for i in range(5):
+            a=2*pi*i/5
+            oval('CrownTrim',place(a,.178,.257 if i==0 else .220),(.023,)*3,n=16)
+        for i in range(8):
+            a=i*pi/4
+            size=.032 if i%4==0 else .02
+            oval('CrownTrim',place(a,.133,.058),(size+.006,.012,size+.006),-a,16)
+            oval('Ruby' if i%2==0 else 'Sapphire',place(a,.142,.058),(size,.014,size),-a,16)
+            oval('Glint',place(a-.044,.154,.058+size*.41),(.0045,)*3,n=8)
+    crown()
     finish('PigBody',bevel=0)
 
     begin()

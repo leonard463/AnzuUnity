@@ -288,6 +288,7 @@ public static partial class YamateImport
             float t=(w-12)/43;
             float bend=-2.6f*Mathf.Pow(Mathf.Sin(t*Mathf.PI),2)+2.25f*Mathf.Sin(t*2*Mathf.PI)*Mathf.Sin(t*Mathf.PI);
             float x=-16.8f-bend+(i%2==0?-1:1)*(2.65f+R()*2.6f);
+            if(x< -18.5f&&Mathf.Abs(w-20.85f)<2.85f)w+=5.72f;
             float y=-.88f+1.53f*Mathf.SmoothStep(0,1,(w-35)/18);
             SetPlant(herb,new Vector3(x,y,4.4f-w),1.3f+R()*2);
         }
