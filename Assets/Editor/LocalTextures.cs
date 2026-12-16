@@ -1,0 +1,28 @@
+using UnityEditor;
+using UnityEngine;
+using System.IO;
+
+class LocalTextures : AssetPostprocessor
+{
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/Local/")) return;
+        var t = (TextureImporter)assetImporter;
+        string name = Path.GetFileNameWithoutExtension(assetPath);
+        t.maxTextureSize = name == "StoneRings" ? 4096 : 2048;
+        t.textureCompression = TextureImporterCompression.Uncompressed;
+        if (name == "nor_gl" || name.EndsWith("-normal")) t.textureType = TextureImporterType.NormalMap;
+        if (name.StartsWith("Harbor") || name.StartsWith("Cape"))
+        {
+            t.textureShape = TextureImporterShape.TextureCube;
+            t.generateCubemap = TextureImporterGenerateCubemap.Cylindrical;
+            t.maxTextureSize = 1024;
+        }
+        if (name.StartsWith("art") || name.Contains("leaves") || name == "shrub_04" || name == "atri_face_BC")
+        {
+            t.alphaIsTransparency = true;
+            t.mipMapsPreserveCoverage = true;
+        }
+        t.anisoLevel = 6;
+    }
+}

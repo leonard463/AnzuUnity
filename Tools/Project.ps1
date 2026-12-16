@@ -1,0 +1,35 @@
+param([ValidateSet('Open','Import','Preview','Build','Check')][string]$Task='Open')
+$ErrorActionPreference='Stop'
+Set-Location "$PSScriptRoot/.."
+$paths=Get-Content -LiteralPath Local/paths.json -Raw -Encoding UTF8 | ConvertFrom-Json
+$project=(Get-Location).Path
+$unity=if($env:UNITY_EXE){$env:UNITY_EXE}else{$paths.unity}
+New-Item -ItemType Directory -Path Logs -Force | Out-Null
+if ($Task -eq 'Open'){
+    Start-Process -FilePath $unity -ArgumentList '-projectPath',"`"$project`"" -WindowStyle Normal
+    return
+}
+if ($Task -eq 'Import'){
+    & "$PSScriptRoot/Surfaces.ps1"
+    if (!(Test-Path 'Tools/node_modules/@napi-rs/canvas-win32-x64-msvc')){npm install --prefix Tools --no-audit --no-fund}
+    node Tools/extract.cjs content motion
+    if($LASTEXITCODE){throw 'Scene extraction failed'}
+    node Tools/prepare.cjs
+    if($LASTEXITCODE){throw 'Surface conversion failed'}
+    node Tools/plants.cjs
+    if($LASTEXITCODE){throw 'Plant import failed'}
+}
+$log="$project\Logs\$Task.log"
+$flags=@('-batchmode','-noaudio','-force-d3d11','-logFile',"`"$log`"")
+if ($Task -eq 'Check'){
+    $unity="$project\Build\Anzu.exe"
+    $flags+='-anzu-check'
+} else {
+    $method=@{Import='YamateImport.Generate';Preview='WalkPreview.Run';Build='YamateImport.Build'}[$Task]
+    $flags+=@('-projectPath',"`"$project`"","-executeMethod",$method)
+    if ($Task -ne 'Preview'){$flags+='-quit'}
+}
+$job=Start-Process -FilePath $unity -ArgumentList $flags -WindowStyle Hidden -PassThru -Wait
+Select-String -Path $log -Pattern '^Anzu:|error CS|Shader error|BuildFailed' | ForEach-Object { $_.Line }
+if($job.ExitCode){throw "Unity returned $($job.ExitCode). See $log"}
+

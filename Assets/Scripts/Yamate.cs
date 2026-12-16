@@ -1,0 +1,167 @@
+using UnityEngine;
+
+public partial class Yamate : MonoBehaviour
+{
+    public Camera cameraRig;
+    public AnzuRig actor;
+    public GameObject park, cape, book, plush, bird, pop;
+    public Transform door;
+    public Vector3[] lampPositions;
+    public Vector3 friend;
+    public int pictures;
+    public int[] wishes;
+    static readonly Vector3 Pool=new(-16.8f,-.866f,4.4f),Gate=new(-8.15f,.68f,-48.2f),Return=new(-4.35f,0,26);
+    CharacterController motor;
+    bool coast,photo,grid,scope,hidden,locked,aim,opened;
+    float yaw,pitch,range,zoom=42,vy,wet,slide,flip,clock,actionTime,shotTime=-9,toastEnd;
+    Vector3 speed;
+    int jumps,pose=-1,mood,station=-1,album;
+    string activity="",toast="";
+    static readonly string[] poses={"挥手问好","双手比 V","双手比心","伸懒腰","敬礼","兔耳朵","单脚猫爪","抱膝坐","双手托腮","歪头招手","开合跳"};
+    Transform lens=>cameraRig.transform;
+    Vector3 pos=>transform.position;
+    bool frozen=>photo&&(jumps>0||slide>0||activity=="heart"||activity=="ladder");
+    float Gap(Vector3 to)=>Vector3.ProjectOnPlane(pos-to,Vector3.up).magnitude;
+    void Start()
+    {
+        motor=GetComponent<CharacterController>();
+        motor.gameObject.layer=2;
+        album=PlayerPrefs.GetInt("YamateAlbum");
+        Application.targetFrameRate=90;
+        InitUI();LightScene();Home(false);
+        if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-anzu-check")>=0)StartCoroutine(CheckPlayer());
+    }
+    void Say(string message){toast=message;toastEnd=Time.unscaledTime+2.6f;}
+    void Mouse(bool grab){
+        locked=grab;Cursor.visible=!grab;
+        Cursor.lockState=grab?CursorLockMode.Locked:CursorLockMode.None;
+    }
+    void Warp(Vector3 p){
+        motor.enabled=false;transform.position=p;motor.enabled=true;actor.transform.position=p;
+    }
+    public void Home(bool toCape,bool fromPortal=false)
+    {
+        coast=toCape;park.SetActive(!coast);cape.SetActive(coast);
+        photo=scope=aim=false;pose=-1;station=-1;mood=0;slide=flip=vy=wet=0;jumps=0;speed=Vector3.zero;
+        activity="";wishUntil=showUntil=0;shotTime=coinAt=-10;book.SetActive(false);plush.SetActive(false);pop.SetActive(false);
+        actor.gameObject.SetActive(true);
+        Warp(coast?new Vector3(2.53f,.12f,27.52f):fromPortal?new Vector3(-8.15f,1.08f,-47.8f):new Vector3(-8.16f,-.84f,2.04f));
+        yaw=coast?19.65f:fromPortal?180:-91.85f;pitch=-2;range=coast?7.52f:3.4f;
+        actor.transform.rotation=Quaternion.Euler(0,coast?yaw+180:yaw,0);
+        actor.Sample("idle",0,0,0,0,true);
+        Sky(night);Theme();Orbit();
+    }
+    void Outfit(){
+        actor.uniform=!actor.uniform;actor.Dress();
+        Voice(actor.uniform?"uniform":"alice");Say(actor.uniform?"校服":"爱丽丝服");
+    }
+    void Pose(int i){
+        if(frozen)return;
+        if(activity is "ladder" or "heart")return;
+        if(activity!=""&&!Seated)Leave();
+        pose=i;
+        if(i==0)Voice("wave");
+    }
+    Vector3 Direction(){
+        float x=(Held(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Held(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
+        float z=(Held(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)?1:0)-(Held(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)?1:0);
+        return Quaternion.Euler(0,yaw,0)*Vector3.ClampMagnitude(new Vector3(x,0,z),1);
+    }
+    public void Step(Vector3 wish,bool run,bool crouch,bool jump,bool startSlide,float dt)
+    {
+        bool moving=wish.sqrMagnitude>.01f;
+        if(activity=="ladder"||activity=="heart"){Perform(dt);return;}
+        if(activity!=""&&(jump||moving)){Leave();jump=false;}
+        if(moving||jump)pose=-1;
+        if(activity!=""){Perform(dt);return;}
+        bool ground=motor.isGrounded;
+        if(ground&&vy<=0){jumps=0;vy=-2;flip=0;}
+        if(startSlide&&run&&ground&&moving){slide=.85f;speed=wish*7.95f;}
+        bool rabbit=crouch&&!run&&Held(KeyCode.Space);
+        if(jump&&ground&&!crouch&&TryRest(true,false))return;
+        if((jump||rabbit&&ground)&&jumps<2){
+            if(coast&&pos.y>19&&pos.x>1.5f&&Mathf.Abs(pos.z-160)<.95f){speed=Vector3.right*5.8f;flip=.7f;}
+            if(jumps==1){flip=.69f;Voice("double");}
+            vy=slide>0?5.73f:rabbit?3.48f:5.24f;
+            if(rabbit&&!voice.isPlaying)Voice("bunnyStart");
+            jumps++;slide=0;
+        }
+        bool wading=!coast&&Gap(Pool)<3.38f&&pos.y<-.63f;
+        wet=wading?1:Mathf.Max(0,wet-dt*.074f);
+        if(slide>0){
+            speed=Vector3.RotateTowards(speed,wish*speed.magnitude,1.44f*dt,0);
+            speed=Vector3.MoveTowards(speed,Vector3.zero,4.85f*dt);slide-=dt;
+        }else{
+            var target=wish*(run?5.81f:crouch?.94f:1.78f)*(wading?.74f:1);
+            speed=Vector3.Lerp(speed,target,1-Mathf.Exp(-(jumps>0?1.8f:14)*dt));
+        }
+        float height=slide>0?.62f:crouch?1.02f:1.47f;
+        if(motor.height!=height){motor.height=height;motor.center=Vector3.up*(height*.5f);}
+        vy-=12.9f*dt;
+        var hit=motor.Move((speed+Vector3.up*vy)*dt);
+        if((hit&CollisionFlags.Below)!=0){vy=-2;jumps=0;flip=0;}
+        if((hit&CollisionFlags.Above)!=0)vy=Mathf.Min(vy,0);
+        if(pos.y< -39){Home(coast);return;}
+        actor.transform.position=pos;
+        if(aim||moving||slide>0){
+            Vector3 dir=aim?Quaternion.Euler(0,yaw,0)*Vector3.forward:slide>0?speed:wish;
+            actor.transform.rotation=Quaternion.Slerp(actor.transform.rotation,Quaternion.LookRotation(-dir),1-Mathf.Exp(-16*dt));
+        }
+        flip=Mathf.Max(0,flip-dt);
+    }
+    void AnimatePlayer(float dt)
+    {
+        string action=activity;
+        if(action=="heart")action="place";
+        if(action=="sit")action=hug&&actionTime<4.78f?"hug":playingToy?"plush":"sit";
+        if(pose>=0&&activity=="")action="pose"+pose;
+        bool crouch=Held(KeyCode.C)&&!photo;
+        if(action==""){
+            action=flip>0?"flip":jumps>0?crouch?"hop":"jump":slide>0?"slide":aim?"aim":
+                photo||speed.sqrMagnitude<.02f?crouch?"crouch":mood==0?"idle":"mood"+mood:
+                crouch?"crawl":speed.magnitude>3?"run":"walk";
+        }
+        actor.Sample(action,mood,dt,flip>0?360*Mathf.SmoothStep(0,1,flip/.69f):0,wet);
+        if(photo&&station<0&&!frozen&&activity==""){
+            Vector3 toCam=lens.position-actor.head.position;
+            var facing=-actor.transform.forward;
+            var target=Quaternion.FromToRotation(facing,toCam.normalized);
+            actor.head.rotation=Quaternion.RotateTowards(Quaternion.identity,target,Mathf.Min(36,Vector3.Angle(facing,toCam))*(1-Mathf.Exp(-20*dt)))*actor.head.rotation;
+        }
+    }
+    void Update()
+    {
+        if(PanelInput())return;
+        if(Input.GetMouseButtonDown(0)&&!locked&&Input.mousePosition.y>90&&Input.mousePosition.y<Screen.height-70)Mouse(true);
+        if(Input.GetKeyDown(KeyCode.Escape))Mouse(false);
+        if(Down(KeyCode.H))hidden=!hidden;
+        if(Down(KeyCode.F))Screen.fullScreen=!Screen.fullScreen;
+        if(Down(KeyCode.F2))TogglePhoto();
+        if(Down(KeyCode.T))Outfit();
+        if(Down(KeyCode.G)&&!photo){actor.barefoot=!actor.barefoot;actor.Dress();}
+        if(Down(KeyCode.Q))Pose(pose<1?10:pose-1);
+        if(Down(KeyCode.E))Pose((pose+1)%11);
+        if(Down(KeyCode.F3))Pose(pose==10?-1:10);
+        if(Number(0)){mood=0;Pose(-1);}
+        for(int k=4;k<=9;k++)if(Number(k))mood=mood==k?0:k;
+        float dt=Time.deltaTime;
+        clock+=dt;
+        if(locked){
+            yaw+=Input.GetAxisRaw("Mouse X")*2.25f;
+            pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*2.1f,photo?-88:-19,89);
+        }
+        var wish=Direction();
+        bool run=Held(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+        if(photo||scope)Fly(wish,run,dt);
+        else{
+            range=Mathf.Clamp(range-Input.mouseScrollDelta.y*.37f,.82f,15);
+            if(Down(KeyCode.R))Home(coast);
+            ContextKeys();
+            if(!scope)Step(wish,run,Held(KeyCode.C),Down(KeyCode.Space),Down(KeyCode.C),dt);
+            Orbit();
+        }
+        if(!frozen)AnimatePlayer(dt);
+        else actor.SampleFrozenFace(mood);
+        Effects(dt);Breeze(clock);
+    }
+}

@@ -1,0 +1,92 @@
+using System;
+using System.IO;
+using UnityEngine;
+
+public partial class Yamate
+{
+    static readonly (Vector3 eye,Vector3 at,float fov)[] stations={
+        (new(-12.3f,.744f,-26.1f),new(-17.9f,10.264f,-55.9f),49),
+        (new(-15.7f,2.974f,-55.64f),new(-16.89f,4.854f,-80.17f),38),
+        (new(-21.26f,.524f,-26.15f),new(-25.91f,1.294f,-31.95f),50),
+        (new(-.01f,.955f,22.75f),new(.01f,11.2f,160),27),
+        (new(-3.898f,2.969f,91),new(0,7.5f,160),37),
+        (new(10.5f,8.21f,133.12f),new(0,14.74f,160),44)
+    };
+    Vector3 entry,entryAngles;
+    float oldYaw,oldPitch;
+    void Orbit()
+    {
+        if(photo||scope)return;
+        float h=slide>0||activity is "grass" or "push"||pose==7?.51f:Seated?.98f:.88f;
+        Vector3 target=actor.transform.position+Vector3.up*h;
+        if(aim)target+=Quaternion.Euler(0,yaw,0)*new Vector3(.42f,.38f,0);
+        var dir=Quaternion.Euler(pitch,yaw,0)*Vector3.back;
+        float d=aim?2.18f:range;
+        if(Physics.SphereCast(target,.084f,dir,out var hit,d,1))d=Mathf.Max(.22f,hit.distance-.05f);
+        Vector3 eye=target+d*dir;
+        eye.y=Mathf.Max(eye.y,actor.transform.position.y+(Seated?.84f:.44f));
+        lens.position=eye;lens.LookAt(target);cameraRig.fieldOfView=42;
+    }
+    void TogglePhoto(){
+        if(scope)EndLens();
+        if(photo){EndLens();return;}
+        photo=true;station=-1;entry=lens.position;entryAngles=lens.eulerAngles;
+        oldPitch=pitch;oldYaw=yaw;zoom=42;aim=false;pop.SetActive(false);Voice("photo");
+        Reframe(entry,entryAngles);
+    }
+    void EndLens(){
+        photo=scope=false;station=-1;pitch=oldPitch;yaw=oldYaw;
+        actor.gameObject.SetActive(true);Orbit();
+    }
+    void Reframe(Vector3 p,Vector3 angles){
+        lens.position=p;yaw=angles.y;pitch=Mathf.DeltaAngle(0,angles.x);
+        lens.rotation=Quaternion.Euler(pitch,yaw,0);cameraRig.fieldOfView=zoom;
+    }
+    public void Frame(int index)
+    {
+        if(!photo)TogglePhoto();
+        station=index+(coast?3:0);
+        var s=stations[station];zoom=s.fov;
+        Reframe(s.eye,Quaternion.LookRotation(s.at-s.eye).eulerAngles);
+    }
+    public void TestLens(Vector3 eye,Vector3 target,float fov){
+        zoom=fov;Reframe(eye,Quaternion.LookRotation(target-eye).eulerAngles);
+    }
+    bool savePicture;
+    void Fly(Vector3 wish,bool fast,float dt)
+    {
+        if(scope&&Down(KeyCode.J)){EndLens();return;}
+        zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*2,5,95);
+        lens.rotation=Quaternion.Euler(pitch,yaw,0);cameraRig.fieldOfView=zoom;
+        if(Down(KeyCode.V))Birds();
+        if(scope)return;
+        var eye=lens.position+(wish+Vector3.up*((Held(KeyCode.Space)?1:0)-(Held(KeyCode.C)?1:0)))*(fast?12:3.1f)*dt;
+        if(Physics.Raycast(eye+Vector3.up*.35f,Vector3.down,out var hit,.52f,1))
+            eye.y=Mathf.Max(eye.y,hit.point.y+.09f);
+        var delta=eye-actor.transform.position;
+        if(delta.sqrMagnitude<9)eye.y=Mathf.Max(eye.y,actor.transform.position.y+(Seated?.85f:.57f));
+        lens.position=eye;
+        if(Down(KeyCode.X))grid=!grid;
+        if(Down(KeyCode.L)){
+            station=-1;Reframe(eye,Quaternion.LookRotation(actor.transform.position+Vector3.up*.92f-eye).eulerAngles);
+        }
+        if(Down(KeyCode.R)){station=-1;zoom=42;Reframe(entry,entryAngles);}
+        for(int i=0;i<3;i++)if(Number(i+1))Frame(i);
+        if(Down(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))Shutter();
+    }
+    void Shutter(){
+        string path=Path.Combine(Application.persistentDataPath,"Photos");Directory.CreateDirectory(path);
+        var filename=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png";
+        savePicture=true;ScreenCapture.CaptureScreenshot(Path.Combine(path,filename));
+        if(station>=0&&station<3){
+            var s=stations[station];
+            Vector3 at=cameraRig.WorldToViewportPoint(s.at);
+            if(Vector3.Distance(lens.position,s.eye)<6&&at.z>0&&at.x>0&&at.x<1&&at.y>0&&at.y<1){
+                album|=1<<station;PlayerPrefs.SetInt("YamateAlbum",album);PlayerPrefs.Save();
+            }
+        }
+        Invoke(nameof(ShowHud),.08f);
+        Say(album==7?"纪念照已集齐 · 树下可读绘本":"照片已保存  "+filename);
+    }
+    void ShowHud()=>savePicture=false;
+}
